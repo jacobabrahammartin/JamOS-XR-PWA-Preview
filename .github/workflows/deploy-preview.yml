@@ -24,11 +24,11 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Check out the PWA feature branch
+      - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:
           repository: jacobabrahammartin/JamOS-XR
-          ref: feature/pwa-installation
+          ref: feature/handheld-portrait
           path: source
           fetch-depth: 1
           persist-credentials: false
@@ -36,11 +36,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Validate PWA installation contract
+      - name: Validate PWA, viewport, welcome and portrait contracts
         run: |
           node --check source/site/src/main.js
           node --check source/site/sw.js
-          node --test source/tests/pwa-installation.test.mjs source/tests/pwa-preview.test.mjs
+          node --check source/site/src/CardRail.js
+          node --check source/site/src/HelloAndWelcomeLogoZenithFX.js
+          node --test source/tests/pwa-installation.test.mjs source/tests/pwa-preview.test.mjs source/tests/viewport-pass16.test.mjs source/tests/viewport-pass17.test.mjs source/tests/welcome-pass111.test.mjs source/tests/welcome-pass112.test.mjs source/tests/welcome-pass113.test.mjs source/tests/portrait-layout.test.mjs
       - name: Prepare isolated preview distribution
         run: |
           set -euo pipefail

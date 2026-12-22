@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Preview acceptance build: f68281c88a717eba97b2b6a534e7488c98a24bb1
+      # Preview acceptance build: d05aa04a14dcb402b9a0697a16e2508196040f35
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:
@@ -48,7 +48,7 @@ jobs:
           node --check source/site/src/VideoModalSystem.js
           node --check source/site/src/PlaylistUI.js
           node --check source/site/src/HelloAndWelcomeLogoZenithFX.js
-          node --test source/tests/pwa-installation.test.mjs source/tests/pwa-preview.test.mjs source/tests/viewport-pass16.test.mjs source/tests/viewport-pass17.test.mjs source/tests/welcome-pass111.test.mjs source/tests/welcome-pass112.test.mjs source/tests/welcome-pass113.test.mjs source/tests/portrait-layout.test.mjs source/tests/portrait-pass2.test.mjs source/tests/settings-station.test.mjs
+          node --test source/tests/pwa-installation.test.mjs source/tests/pwa-preview.test.mjs source/tests/viewport-pass16.test.mjs source/tests/viewport-pass17.test.mjs source/tests/welcome-pass111.test.mjs source/tests/welcome-pass112.test.mjs source/tests/welcome-pass113.test.mjs source/tests/portrait-layout.test.mjs source/tests/portrait-pass2.test.mjs source/tests/settings-station.test.mjs source/tests/system-overview-layout.test.mjs
       - name: Prepare isolated preview distribution
         run: |
           set -euo pipefail

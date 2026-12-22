@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Preview acceptance build: 1dad93c019f5278bf4f3c0a36dd0013574953b8d
+      # Preview acceptance build: 759b9c2a693bb0d9cdbf685f1cc33851170cbe14
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:
@@ -42,6 +42,11 @@ jobs:
           node --check source/site/src/main.js
           node --check source/site/sw.js
           node --check source/site/src/CardRail.js
+          node --check source/site/src/JamOSFolder.js
+          node --check source/site/src/JamOSProjectFolderScreen.js
+          node --check source/site/src/JamosDock.js
+          node --check source/site/src/VideoModalSystem.js
+          node --check source/site/src/PlaylistUI.js
           node --check source/site/src/HelloAndWelcomeLogoZenithFX.js
           node --test source/tests/pwa-installation.test.mjs source/tests/pwa-preview.test.mjs source/tests/viewport-pass16.test.mjs source/tests/viewport-pass17.test.mjs source/tests/welcome-pass111.test.mjs source/tests/welcome-pass112.test.mjs source/tests/welcome-pass113.test.mjs source/tests/portrait-layout.test.mjs source/tests/portrait-pass2.test.mjs
       - name: Prepare isolated preview distribution

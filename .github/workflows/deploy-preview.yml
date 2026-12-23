@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Preview acceptance build: f70da81bc3dc8a010c5132272eea6fa3936fb69e
+      # Preview acceptance build: 4a23ace25c0c3006659203dde7a23294b6d2751b
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:

@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Preview acceptance build: b1021330e8fce6da6888d1dc4aeca84ff5f8c9c6
+      # Preview acceptance build: 6ca61a67a1bf15da3fe8de3a4c9985631370c355
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:
@@ -47,8 +47,11 @@ jobs:
           node --check source/site/src/JamosDock.js
           node --check source/site/src/VideoModalSystem.js
           node --check source/site/src/PlaylistUI.js
+          node --check source/site/src/xr/ImmersiveCardRailXR.js
+          node --check source/site/src/home/HomeCardGraphics.js
+          node --check source/site/src/home/HomeCardPreferences.js
           node --check source/site/src/HelloAndWelcomeLogoZenithFX.js
-          node --test source/tests/pwa-installation.test.mjs source/tests/pwa-preview.test.mjs source/tests/viewport-pass16.test.mjs source/tests/viewport-pass17.test.mjs source/tests/welcome-pass111.test.mjs source/tests/welcome-pass112.test.mjs source/tests/welcome-pass113.test.mjs source/tests/portrait-layout.test.mjs source/tests/portrait-pass2.test.mjs source/tests/settings-station.test.mjs source/tests/system-overview-layout.test.mjs source/tests/system-overview-connectors.test.mjs
+          node --test source/tests/*.test.mjs
       - name: Prepare isolated preview distribution
         run: |
           set -euo pipefail

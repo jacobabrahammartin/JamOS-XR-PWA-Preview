@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Preview acceptance build: 70beb3264eb4c402212d356da4da6a2ca68620e1
+      # Preview acceptance build: live search interface peek on feature/handheld-portrait
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:
@@ -40,6 +40,7 @@ jobs:
       - name: Validate PWA, viewport, welcome and portrait contracts
         run: |
           node --check source/site/src/main.js
+          node --check source/site/src/web/search-card-rail/JamOSWebSearchCardRail.js
           node --check source/site/sw.js
           node --check source/site/src/CardRail.js
           node --check source/site/src/JamOSFolder.js

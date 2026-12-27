@@ -1,0 +1,53 @@
+/*
+ * JamOS XR PWA Preview only — portrait chrome composition.
+ *
+ * This layer is injected only by the PWA Preview workflow. It keeps the
+ * source branch untouched and gives portrait the same measured relationship
+ * between audio, playlist, title, badge/logo, and the card search activator.
+ */
+
+/* #region Portrait chrome variables */
+html[data-jamos-pwa-portrait-chrome="active"][data-jamos-web-orientation="portrait"] {
+  --jamos-pwa-portrait-audio-top: 0px;
+  --jamos-pwa-portrait-playlist-top: 0px;
+  --jamos-pwa-portrait-title-top: 0px;
+  --jamos-pwa-portrait-badge-top: 0px;
+  --jamos-pwa-portrait-activator-left: 50%;
+  --jamos-pwa-portrait-activator-top: 0px;
+}
+/* #endregion */
+
+/* #region Shared measured portrait stack */
+html[data-jamos-pwa-portrait-chrome="active"][data-jamos-web-orientation="portrait"]
+  #media-player-root[data-jamos-player-entered] {
+  top: var(--jamos-pwa-portrait-audio-top) !important;
+}
+
+html[data-jamos-pwa-portrait-chrome="active"][data-jamos-web-orientation="portrait"]
+  #playlist-ui-root {
+  top: var(--jamos-pwa-portrait-playlist-top) !important;
+}
+
+html[data-jamos-pwa-portrait-chrome="active"][data-jamos-web-orientation="portrait"]
+  body:not(.booting) .title:not([data-jamos-welcome-header]) {
+  top: var(--jamos-pwa-portrait-title-top) !important;
+}
+
+html[data-jamos-pwa-portrait-chrome="active"][data-jamos-web-orientation="portrait"]
+  #badge-gif {
+  top: var(--jamos-pwa-portrait-badge-top) !important;
+}
+
+html[data-jamos-pwa-portrait-chrome="active"][data-jamos-web-orientation="portrait"]
+  #jamos-search-card-rail-open {
+  left: var(--jamos-pwa-portrait-activator-left) !important;
+  top: var(--jamos-pwa-portrait-activator-top) !important;
+}
+/* #endregion */
+
+/* #region Transition policy */
+html[data-jamos-pwa-portrait-chrome="active"][data-jamos-web-orientation="portrait"]
+  :is(#media-player-root, #playlist-ui-root, .title, #badge-gif, #jamos-search-card-rail-open) {
+  transition-property: top, left, opacity, filter, transform !important;
+}
+/* #endregion */

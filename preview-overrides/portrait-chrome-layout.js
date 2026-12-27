@@ -12,6 +12,8 @@
   // #region Presentation contracts
   const SELECTORS = Object.freeze({
     media: '#media-player-root',
+    a11y: '#a11y-btn',
+    ops: '#ops-btn',
     fullControls: '.mp-full-controls',
     miniControls: '.mp-mini-controls',
     playlist: '#playlist-ui-root',
@@ -31,18 +33,22 @@
   });
 
   const CONFIG = Object.freeze({
-    audioLiftPx: 8,
-    audioToPlaylistGapPx: 6,
-    playlistToTitleGapPx: 8,
+    // Mini mode sits directly below the utility buttons. Expanded mode keeps
+    // the authored expanded-player band and lets the stack grow naturally.
+    audioLiftMiniPx: 14,
+    audioLiftExpandedPx: 0,
+    miniPlayerGapPx: 2,
+    audioToPlaylistGapPx: 2,
+    playlistToTitleGapPx: 4,
     titleToLogoGapPx: 12,
-    logoToActivatorGapPx: 12,
+    logoToCardGapPx: 12,
     orbSlotHeightPx: 72,
     badgeVisibleTopRatio: 100 / 250,
     badgeVisibleBottomRatio: 144 / 250,
     activatorControlWidthPx: 44,
     activatorControlGapPx: 8,
     viewportInsetPx: 6,
-    fallbackAudioTopPx: 48,
+    authoredAudioTopFallbackPx: 56,
     settleDelayMs: 420
   });
 
@@ -154,20 +160,49 @@
   // #endregion
 
   // #region Measured portrait chrome resolution
-  const resolveAudioTop = () => {
+  const resolveUtilityBottom = () => {
+    const utilityRects = [get(SELECTORS.a11y), get(SELECTORS.ops)]
+      .map(element => element?.getBoundingClientRect?.())
+      .filter(rect => Number.isFinite(rect?.bottom) && rect.bottom > 0);
+    return utilityRects.reduce((bottom, rect) => Math.max(bottom, rect.bottom), 0);
+  };
+
+  const resolveAudioTop = (media, control) => {
     const body = document.body;
-    const sourceVariable = body?.classList.contains('jamos-search-interface-peek')
+    const peek = body?.classList.contains('jamos-search-interface-peek') === true;
+    const expanded = media?.dataset.mpState === 'expanded';
+    const sourceVariable = peek
       ? '--jamos-search-peek-audio-top'
       : '--jamos-portrait-audio-top';
-    const authoredTop = readComputedVariable(body, sourceVariable);
+    const authoredValue = readComputedVariable(
+      body,
+      sourceVariable,
+      CONFIG.authoredAudioTopFallbackPx
+    );
+    const authoredTop = Number.isFinite(authoredValue)
+      ? authoredValue
+      : CONFIG.authoredAudioTopFallbackPx;
 
-    if (Number.isFinite(authoredTop))
-      return Math.max(0, authoredTop - CONFIG.audioLiftPx);
+    // Peek mode has its own search/keyboard-owned chrome band. Expanded mode
+    // retains the authored expanded location. Only the compact player is
+    // re-based against the actual utility-button bottom edge.
+    if (!peek && !expanded) {
+      const controlRect = control?.getBoundingClientRect?.();
+      const mediaRect = media?.getBoundingClientRect?.();
+      const utilityBottom = resolveUtilityBottom();
+      const controlOffset = Number.isFinite(controlRect?.top)
+        && Number.isFinite(mediaRect?.top)
+        ? controlRect.top - mediaRect.top
+        : Number.NaN;
 
-    // The authored portrait value is a calc() expression in the source CSS.
-    // Keep the preview adjustment deterministic instead of re-reading our own
-    // already-adjusted rectangle on every synchronization.
-    return CONFIG.fallbackAudioTopPx;
+      if (utilityBottom > 0 && Number.isFinite(controlOffset)) {
+        const desiredControlTop = utilityBottom + CONFIG.miniPlayerGapPx;
+        return Math.max(0, desiredControlTop - controlOffset);
+      }
+    }
+
+    const lift = expanded ? CONFIG.audioLiftExpandedPx : CONFIG.audioLiftMiniPx;
+    return Math.max(0, authoredTop - lift);
   };
 
   const resolveActivatorPose = (frame, activator, viewport) => {
@@ -204,8 +239,8 @@
     return false;
   };
 
-  const resolveBadgeTop = (badge, activatorPose, titleBottom, orbVisible) => {
-    if (!badge || !activatorPose || !Number.isFinite(titleBottom))
+  const resolveBadgeTop = (badge, frame, titleBottom, orbVisible) => {
+    if (!badge || !frame || !Number.isFinite(titleBottom))
       return null;
 
     const measuredWidth = badge.getBoundingClientRect?.().width || 0;
@@ -215,17 +250,19 @@
     );
     const visibleTop = width * CONFIG.badgeVisibleTopRatio;
     const visibleBottom = width * CONFIG.badgeVisibleBottomRatio;
-    const desiredTop = activatorPose.top
-      - CONFIG.logoToActivatorGapPx
-      - visibleBottom;
+
+    // The logo follows the card top, not the magnifier top. This keeps it
+    // hovering directly above the card while the card-following activator
+    // remains horizontally consistent across Home and every other section.
+    const desiredTop = frame.top - CONFIG.logoToCardGapPx - visibleBottom;
     const clearanceTop = titleBottom
       + (orbVisible ? CONFIG.orbSlotHeightPx : 0)
       + CONFIG.titleToLogoGapPx
       - visibleTop;
 
-    // The logo must stay below the title/orb clearance line while remaining
-    // visually attached to the card-side magnifier. max() is intentional:
-    // using min() would pull the logo back into the title/orb slot.
+    // The optional TTS orb owns the title-to-logo slot. If it is visible, the
+    // logo can only move down from the clearance line; it may never move back
+    // into the title or orb.
     return Math.max(0, desiredTop, clearanceTop);
   };
 
@@ -267,7 +304,7 @@
       return;
 
     const html = document.documentElement;
-    const audioTop = resolveAudioTop();
+    const audioTop = resolveAudioTop(media, control);
 
     state.active = true;
     html.dataset.jamosPwaPortraitChrome = 'active';
@@ -284,7 +321,10 @@
     const playlistHeight = playlistRect.height > 0
       ? playlistRect.height
       : (playlist.querySelector(SELECTORS.playlistHandle)?.offsetHeight || 18);
-    const titleTop = playlistTop + playlistHeight + CONFIG.playlistToTitleGapPx;
+    const playlistBottom = Number.isFinite(playlistRect.bottom)
+      ? playlistRect.bottom
+      : playlistTop + playlistHeight;
+    const titleTop = playlistBottom + CONFIG.playlistToTitleGapPx;
     setVariable(html, VARIABLES.titleTop, titleTop);
 
     const titleHeight = Math.max(
@@ -297,7 +337,7 @@
     setVariable(html, VARIABLES.activatorTop, activatorPose.top);
 
     const orbVisible = resolveOrbVisibility();
-    const badgeTop = resolveBadgeTop(badge, activatorPose, titleBottom, orbVisible);
+    const badgeTop = resolveBadgeTop(badge, frame, titleBottom, orbVisible);
     if (Number.isFinite(badgeTop))
       setVariable(html, VARIABLES.badgeTop, badgeTop);
 

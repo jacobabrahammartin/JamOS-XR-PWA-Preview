@@ -81,6 +81,44 @@
       y: Math.max(18, Math.min(82, y))
     });
   };
+
+  const readInlineNumber = (card, property, fallback = 0) => {
+    const value = Number.parseFloat(card?.style?.getPropertyValue(property));
+    return Number.isFinite(value) ? value : fallback;
+  };
+
+  const resolveWheelEdge = (card, deckRect) => {
+    const cardRect = card.getBoundingClientRect();
+    const deckCenter = deckRect.top + deckRect.height * .5;
+    const cardCenter = cardRect.top + cardRect.height * .5;
+    const normalized = (cardCenter - deckCenter) / Math.max(1, deckRect.height * .5);
+    return normalized <= -.34 ? 'top' : normalized >= .34 ? 'bottom' : 'middle';
+  };
+
+  const syncCardContours = runtime => {
+    const cards = Array.from(runtime.deck?.querySelectorAll(SELECTORS.card) ?? []);
+    const deckRect = runtime.deck?.getBoundingClientRect?.();
+    const layout = runtime.root.dataset.layout ?? 'rail';
+    const validDeck = deckRect?.width > 0 && deckRect?.height > 0;
+
+    validDeck && cards.forEach((card, index) => {
+      const fullGridRow = layout === 'grid' && cards.length % 2 === 1 && index === cards.length - 1;
+      const side = layout === 'grid' && !fullGridRow
+        ? index % 2 === 0 ? 'left' : 'right'
+        : 'full';
+      const edge = resolveWheelEdge(card, deckRect);
+      const baseTilt = readInlineNumber(card, '--portrait-wheel-tilt');
+      const baseDepth = readInlineNumber(card, '--portrait-wheel-z', 48);
+      const baseTurn = readInlineNumber(card, '--portrait-grid-turn');
+      const amplifiedDepth = 48 + (baseDepth - 48) * 1.18;
+
+      card.dataset.wheelEdge = edge;
+      card.dataset.wheelSide = side;
+      card.style.setProperty('--pwa-wheel-tilt', `${(baseTilt * 1.2).toFixed(2)}deg`);
+      card.style.setProperty('--pwa-wheel-z', `${amplifiedDepth.toFixed(2)}px`);
+      card.style.setProperty('--pwa-grid-turn', `${(baseTurn * 1.35).toFixed(2)}deg`);
+    });
+  };
   // #endregion
 
   // #region Shared compositor
@@ -161,16 +199,20 @@
         : Math.max(-1, Math.min(1, focus.index - runtime.lastIndex));
       runtime.lastIndex = focus.index ?? runtime.lastIndex;
       setVisibleState(resolveState(runtime.root));
+      syncCardContours(runtime);
       pulse(focus, delta, kind);
     };
 
     const isNavigationMutation = records => records.some(record => {
       const attribute = record.attributeName;
-      return attribute === 'class' || attribute === 'data-result-index' || attribute === 'aria-current';
+      return record.type === 'childList'
+        || attribute === 'class'
+        || attribute === 'data-result-index'
+        || attribute === 'aria-current';
     });
 
     runtime.rootObserver = new MutationObserver(() => {
-      setVisibleState(resolveState(runtime.root));
+      syncFocus('layout');
     });
     runtime.rootObserver.observe(runtime.root, {
       attributes: true,
@@ -182,11 +224,15 @@
     });
     runtime.deckObserver.observe(runtime.deck, {
       subtree: true,
+      childList: true,
       attributes: true,
       attributeFilter: ['class', 'data-result-index', 'aria-current']
     });
 
-    runtime.resizeObserver = new ResizeObserver(syncGeometry);
+    runtime.resizeObserver = new ResizeObserver(() => {
+      syncGeometry();
+      syncCardContours(runtime);
+    });
     runtime.resizeObserver.observe(runtime.root);
 
     runtime.deck.addEventListener('pointerdown', event => {

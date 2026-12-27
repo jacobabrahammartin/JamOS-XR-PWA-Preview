@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 25
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: \${{ steps.deployment.outputs.page_url }}
     steps:
       # XR Browser navigation pass: cd2336a5540bda3c923045c4d9f7fc421a6a217c
       - name: Check out the PWA + handheld portrait feature branch
@@ -58,28 +58,45 @@ jobs:
           node --check source/site/src/home/HomeCardPreferences.js
           node --check source/site/src/HelloAndWelcomeLogoZenithFX.js
           node --test source/tests/*.test.mjs
-      - name: Apply isolated PWA Preview keyboard appearance
+      - name: Apply isolated PWA Preview chrome composition
         run: |
           set -euo pipefail
           mkdir -p source/site/assets/web/pwa
           cp preview/preview-overrides/keyboard-thin-chevron.css source/site/assets/web/pwa/keyboard-thin-chevron.css
           cp preview/preview-overrides/folding-space-wheel.css source/site/assets/web/pwa/folding-space-wheel.css
           cp preview/preview-overrides/folding-space-wheel.js source/site/assets/web/pwa/folding-space-wheel.js
+          cp preview/preview-overrides/portrait-chrome-layout.css source/site/assets/web/pwa/portrait-chrome-layout.css
+          cp preview/preview-overrides/portrait-chrome-layout.js source/site/assets/web/pwa/portrait-chrome-layout.js
+          node --check source/site/assets/web/pwa/portrait-chrome-layout.js
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
           const file = 'source/site/index.html';
           const original = readFileSync(file, 'utf8');
           const keyboardLink = '    <link rel="stylesheet" href="./assets/web/pwa/keyboard-thin-chevron.css?v=pwa-thin-chevron-1" />';
           const spatialLink = '    <link rel="stylesheet" href="./assets/web/pwa/folding-space-wheel.css?v=pwa-folding-space-2" />';
+          const portraitChromeLink = '    <link rel="stylesheet" href="./assets/web/pwa/portrait-chrome-layout.css?v=pwa-portrait-chrome-1" />';
           const spatialScript = '    <script type="module" src="./assets/web/pwa/folding-space-wheel.js?v=pwa-folding-space-2"></script>';
+          const portraitChromeScript = '    <script src="./assets/web/pwa/portrait-chrome-layout.js?v=pwa-portrait-chrome-1"></script>';
+          const overrideNames = [
+            'keyboard-thin-chevron.css',
+            'folding-space-wheel.css',
+            'folding-space-wheel.js',
+            'portrait-chrome-layout.css',
+            'portrait-chrome-layout.js'
+          ];
           if (!original.includes('</head>') || !original.includes('</body>')
-              || original.includes('keyboard-thin-chevron.css')
-              || original.includes('folding-space-wheel.css')
-              || original.includes('folding-space-wheel.js')) {
+              || overrideNames.some(name => original.includes(name))) {
             throw new Error('Cannot safely insert exactly one PWA-only preview override set');
           }
-          const withStyles = original.replace('</head>', `${keyboardLink}\n${spatialLink}\n</head>`);
-          writeFileSync(file, withStyles.replace('</body>', `${spatialScript}\n</body>`), 'utf8');
+          const withStyles = original.replace(
+            '</head>',
+            keyboardLink + '\n' + spatialLink + '\n' + portraitChromeLink + '\n</head>'
+          );
+          const withScripts = withStyles.replace(
+            '</body>',
+            spatialScript + '\n' + portraitChromeScript + '\n</body>'
+          );
+          writeFileSync(file, withScripts, 'utf8');
           NODE
       - name: Prepare isolated preview distribution
         run: |
@@ -98,11 +115,11 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: source/site
-          name: github-pages-${{ github.run_attempt }}
+          name: github-pages-\${{ github.run_attempt }}
       - name: Wait for Pages artifact metadata
         env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+          GH_TOKEN: \${{ github.token }}
+          ARTIFACT_NAME: github-pages-\${{ github.run_attempt }}
         run: |
           set -euo pipefail
           for attempt in {1..12}; do
@@ -119,4 +136,4 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
         with:
-          artifact_name: github-pages-${{ github.run_attempt }}
+          artifact_name: github-pages-\${{ github.run_attempt }}

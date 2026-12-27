@@ -49,6 +49,7 @@
     activatorControlGapPx: 8,
     viewportInsetPx: 6,
     authoredAudioTopFallbackPx: 56,
+    collapsedPlaylistFallbackPx: 24,
     settleDelayMs: 420
   });
 
@@ -60,6 +61,7 @@
     resizeObserver: null,
     mutationObserver: null,
     observed: new Set(),
+    collapsedPlaylistHeight: Number.NaN,
     settleTimer: 0
   };
   // #endregion
@@ -272,6 +274,7 @@
     state.active = false;
     state.lastSignature = '';
     state.lastFrame = null;
+    state.collapsedPlaylistHeight = Number.NaN;
     Object.values(VARIABLES).forEach(name => {
       document.documentElement.style.removeProperty(name);
     });
@@ -321,10 +324,20 @@
     const playlistHeight = playlistRect.height > 0
       ? playlistRect.height
       : (playlist.querySelector(SELECTORS.playlistHandle)?.offsetHeight || 18);
-    const playlistBottom = Number.isFinite(playlistRect.bottom)
-      ? playlistRect.bottom
-      : playlistTop + playlistHeight;
-    const titleTop = playlistBottom + CONFIG.playlistToTitleGapPx;
+    const playlistExpanded = playlist.classList.contains('expanded');
+
+    // Capture only the compact playlist footprint. Opening the list must
+    // never become part of the normal title stack; the expanded list is an
+    // overlay surface that grows over the stationary section title.
+    if (!playlistExpanded && playlistHeight > 0)
+      state.collapsedPlaylistHeight = playlistHeight;
+
+    const collapsedPlaylistHeight = Number.isFinite(state.collapsedPlaylistHeight)
+      ? state.collapsedPlaylistHeight
+      : CONFIG.collapsedPlaylistFallbackPx;
+    const titleTop = playlistTop
+      + collapsedPlaylistHeight
+      + CONFIG.playlistToTitleGapPx;
     setVariable(html, VARIABLES.titleTop, titleTop);
 
     const titleHeight = Math.max(
@@ -345,6 +358,8 @@
       audioTop,
       playlistTop,
       playlistHeight,
+      collapsedPlaylistHeight,
+      playlistExpanded ? 1 : 0,
       titleTop,
       activatorPose.centerX,
       activatorPose.top,
@@ -363,6 +378,8 @@
         audioTop,
         playlistTop,
         playlistHeight,
+        collapsedPlaylistHeight,
+        playlistExpanded,
         titleTop,
         activator: activatorPose,
         badgeTop,

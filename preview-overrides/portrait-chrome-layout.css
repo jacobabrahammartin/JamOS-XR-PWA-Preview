@@ -26,11 +26,13 @@ html[data-jamos-pwa-portrait-chrome="active"][data-jamos-web-orientation="portra
 html[data-jamos-pwa-portrait-chrome="active"][data-jamos-web-orientation="portrait"]
   #playlist-ui-root {
   top: var(--jamos-pwa-portrait-playlist-top) !important;
+  z-index: 10040 !important;
 }
 
 html[data-jamos-pwa-portrait-chrome="active"][data-jamos-web-orientation="portrait"]
   body:not(.booting) .title:not([data-jamos-welcome-header]) {
   top: var(--jamos-pwa-portrait-title-top) !important;
+  z-index: 10020 !important;
 }
 
 html[data-jamos-pwa-portrait-chrome="active"][data-jamos-web-orientation="portrait"]

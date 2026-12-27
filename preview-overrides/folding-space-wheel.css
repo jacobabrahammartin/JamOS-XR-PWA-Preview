@@ -140,7 +140,7 @@
 .jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"] .jamos-search-rail-deck {
   isolation: isolate;
   overflow: clip;
-  border-radius: 42% / 17%;
+  border-radius: 48% / 20%;
   background:
     radial-gradient(ellipse 66% 62% at 50% 46%, #0a2b41f2 0%, #061e32ee 54%, #0a3048e8 78%, #164760dc 100%),
     linear-gradient(90deg, #164058e8 0%, #092c43ee 12%, #041f33f0 50%, #092c43ee 88%, #164058e8 100%);
@@ -165,7 +165,7 @@
   inset: 10px;
   z-index: 0;
   border: 1px solid #9aeff75a;
-  border-radius: 46% / 15%;
+  border-radius: 53% / 19%;
   background:
     repeating-radial-gradient(
       ellipse 82% 34% at 50% 50%,
@@ -191,7 +191,7 @@
   inset: 5% 2.5%;
   z-index: 12;
   border: 1px solid #7defff4a;
-  border-radius: 48% / 13%;
+  border-radius: 55% / 17%;
   background: linear-gradient(90deg, #9bf4ff18, transparent 14% 86%, #9bf4ff18);
   box-shadow: inset 8px 0 12px #71e8ff1c, inset -8px 0 12px #71e8ff1c;
   mix-blend-mode: screen;
@@ -202,6 +202,43 @@
   transform-style: preserve-3d;
   backface-visibility: hidden;
   filter: saturate(1.04);
+  border-radius: 14% 14% 14% 14% / 18% 18% 18% 18%;
+  transition: transform 380ms cubic-bezier(.2,.82,.25,1),
+              border-radius 420ms cubic-bezier(.22,1,.36,1),
+              opacity 230ms ease, box-shadow 240ms ease, border-color 240ms ease;
+}
+
+/* The outer labels become part of the wheel's arch. The position attributes
+   are assigned from the cards' projected rectangles, so this follows the
+   moving focus rather than the original DOM index. */
+.jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"] .jamos-search-result-card[data-wheel-edge="top"][data-wheel-side="full"] {
+  border-radius: 38% 38% 10% 10% / 38% 38% 10% 10%;
+}
+
+.jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"] .jamos-search-result-card[data-wheel-edge="bottom"][data-wheel-side="full"] {
+  border-radius: 10% 10% 38% 38% / 10% 10% 38% 38%;
+}
+
+/* Grid halves retain their shared center seam while both outside corners
+   conform to the top or bottom arc of the wheel. */
+.jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"][data-layout="grid"] .jamos-search-result-card[data-wheel-edge="top"][data-wheel-side="left"] {
+  border-radius: 40% 22% 10% 38% / 38% 20% 10% 38%;
+}
+
+.jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"][data-layout="grid"] .jamos-search-result-card[data-wheel-edge="top"][data-wheel-side="right"] {
+  border-radius: 22% 40% 38% 10% / 20% 38% 38% 10%;
+}
+
+.jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"][data-layout="grid"] .jamos-search-result-card[data-wheel-edge="bottom"][data-wheel-side="left"] {
+  border-radius: 10% 10% 40% 38% / 10% 10% 38% 38%;
+}
+
+.jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"][data-layout="grid"] .jamos-search-result-card[data-wheel-edge="bottom"][data-wheel-side="right"] {
+  border-radius: 10% 10% 38% 40% / 10% 10% 38% 38%;
+}
+
+.jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"] .jamos-search-result-card[data-wheel-edge="middle"] {
+  border-radius: 16% 16% 16% 16% / 20% 20% 20% 20%;
 }
 
 .jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"][data-layout="grid"] .jamos-search-result-card {
@@ -210,6 +247,23 @@
     inset 10px 0 14px #00172870,
     inset -10px 0 14px #00172870,
     inset 0 -10px 20px #00132294;
+}
+
+/* The source branch supplies the authoritative wheel transform. The preview
+   only consumes the amplified projection channels prepared by its adapter. */
+.jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"] .jamos-search-result-card {
+  transform: translate3d(0, calc(-50% + var(--portrait-wheel-y, 0px)), var(--pwa-wheel-z, var(--portrait-wheel-z, 0px)))
+             rotateX(var(--pwa-wheel-tilt, var(--portrait-wheel-tilt, 0deg)))
+             rotateY(var(--pwa-wheel-yaw, 0deg))
+             rotateZ(var(--pwa-wheel-roll, 0deg))
+             scale(var(--portrait-wheel-scale, 1));
+}
+
+.jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"][data-layout="grid"] .jamos-search-result-card {
+  transform: translate3d(0, calc(-50% + var(--portrait-wheel-y, 0px)), var(--pwa-wheel-z, var(--portrait-wheel-z, 0px)))
+             rotateX(var(--pwa-wheel-tilt, var(--portrait-wheel-tilt, 0deg)))
+             rotateY(var(--pwa-grid-turn, var(--portrait-grid-turn, 0deg)))
+             scale(var(--portrait-wheel-scale, 1));
 }
 
 .jamos-web-search-card-rail[data-orientation="portrait"][data-interface-peek="false"][data-manual-wheel="true"][data-layout="grid"] .jamos-search-result-card.is-browsing:not(.is-active) {

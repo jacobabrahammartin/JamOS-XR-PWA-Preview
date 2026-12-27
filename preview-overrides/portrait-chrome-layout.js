@@ -372,12 +372,33 @@
   };
 
   const install = () => {
-    if (state.mutationObserver || typeof MutationObserver !== 'function')
+    if (state.mutationObserver || window.__JAMOS_PWA_PORTRAIT_CHROME__)
       return;
 
-    state.mutationObserver = new MutationObserver(records => {
-      const relevant = records.some(record => record.type === 'childList'
-        || [
+    if (typeof MutationObserver === 'function') {
+      state.mutationObserver = new MutationObserver(records => {
+        const relevant = records.some(record => record.type === 'childList'
+          || [
+            'class',
+            'data-jamos-web-orientation',
+            'data-mp-state',
+            'data-interface-peek',
+            'data-layout',
+            'data-manual-wheel',
+            'hidden'
+          ].includes(record.attributeName));
+
+        if (relevant) {
+          observeElements();
+          schedule();
+        }
+      });
+
+      state.mutationObserver.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: [
           'class',
           'data-jamos-web-orientation',
           'data-mp-state',
@@ -385,28 +406,9 @@
           'data-layout',
           'data-manual-wheel',
           'hidden'
-        ].includes(record.attributeName));
-
-      if (relevant) {
-        observeElements();
-        schedule();
-      }
-    });
-
-    state.mutationObserver.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: [
-        'class',
-        'data-jamos-web-orientation',
-        'data-mp-state',
-        'data-interface-peek',
-        'data-layout',
-        'data-manual-wheel',
-        'hidden'
-      ]
-    });
+        ]
+      });
+    }
 
     [
       'media-player-layout',

@@ -1,0 +1,41 @@
+/* JamOS XR PWA Preview only — thin keyboard resize bar.
+ * Apply after the source styles; never alter the source repository.
+ * Preserve existing keyboard resize JavaScript, Peek, spotlight and key effects.
+ */
+.jamos-web-search-card-rail .jamos-keyboard-resize-handle {
+  --jamos-preview-chevron-height: 12px;
+  display: block;
+  position: relative;
+  flex: 0 0 var(--jamos-preview-chevron-height);
+  width: 100%;
+  height: var(--jamos-preview-chevron-height);
+  min-height: var(--jamos-preview-chevron-height) !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  border-radius: 6px !important;
+  overflow: visible !important;
+  touch-action: none;
+}
+/* Invisible upward touch extension; does not add visible height or cover keys. */
+.jamos-web-search-card-rail .jamos-keyboard-resize-handle::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -18px;
+  bottom: 0;
+  background: transparent;
+}
+.jamos-web-search-card-rail .jamos-keyboard-resize-track {
+  top: 5px;
+  height: 2px;
+}
+.jamos-web-search-card-rail .jamos-keyboard-resize-chevron {
+  top: 0;
+  height: var(--jamos-preview-chevron-height);
+  font-size: 12px;
+  line-height: 1;
+}
+.jamos-web-search-card-rail[data-input-mode="system"] .jamos-keyboard-resize-handle {
+  display: none !important;
+}

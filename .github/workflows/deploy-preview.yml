@@ -74,9 +74,9 @@ jobs:
           const original = readFileSync(file, 'utf8');
           const keyboardLink = '    <link rel="stylesheet" href="./assets/web/pwa/keyboard-thin-chevron.css?v=pwa-thin-chevron-1" />';
           const spatialLink = '    <link rel="stylesheet" href="./assets/web/pwa/folding-space-wheel.css?v=pwa-folding-space-2" />';
-          const portraitChromeLink = '    <link rel="stylesheet" href="./assets/web/pwa/portrait-chrome-layout.css?v=pwa-portrait-chrome-2" />';
+          const portraitChromeLink = '    <link rel="stylesheet" href="./assets/web/pwa/portrait-chrome-layout.css?v=pwa-portrait-chrome-3" />';
           const spatialScript = '    <script type="module" src="./assets/web/pwa/folding-space-wheel.js?v=pwa-folding-space-2"></script>';
-          const portraitChromeScript = '    <script src="./assets/web/pwa/portrait-chrome-layout.js?v=pwa-portrait-chrome-2"></script>';
+          const portraitChromeScript = '    <script src="./assets/web/pwa/portrait-chrome-layout.js?v=pwa-portrait-chrome-3"></script>';
           const overrideNames = [
             'keyboard-thin-chevron.css',
             'folding-space-wheel.css',

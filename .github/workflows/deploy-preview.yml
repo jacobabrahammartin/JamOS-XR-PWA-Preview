@@ -63,16 +63,11 @@ jobs:
             throw new Error('Desktop maximize isolation anchor must be unique');
           const isolatedCardRail = cardRail.replace(zenithAnchor, zenithPatch);
 
-          const oldScaleConstants = `        const maxScaleMul = (isRailMode
-              ? (mobileLike ? 2.10 : 3.60)
-              : (mobileLike ? 1.58 : 2.34)) * inversePresentation;
-          const minScaleMul = (isRailMode
-              ? (mobileLike ? 1.50 : 2.20)
-              : (mobileLike ? 1.18 : 1.76)) * inversePresentation;
-          let scaleMul = (isRailMode
-              ? (mobileLike ? 1.80 : 2.90)
-              : (mobileLike ? 1.34 : 1.94)) * inversePresentation;`;
-          const newScaleConstants = `        const maxScaleMul = (isRailMode
+          const scalePattern = /        const maxScaleMul = \\(isRailMode[\\s\\S]*?        let scaleMul = \\(isRailMode[\\s\\S]*?\\) \\* inversePresentation;/g;
+          const scaleMatches = [...isolatedCardRail.matchAll(scalePattern)];
+          if (scaleMatches.length !== 1)
+            throw new Error('Desktop maximize scale constants must be uniquely identifiable');
+          const newScaleConstants = \`        const maxScaleMul = (isRailMode
               ? (mobileLike ? 2.10 : 2.60)
               : (mobileLike ? 1.58 : 2.20)) * inversePresentation;
           const minScaleMul = (isRailMode
@@ -80,10 +75,8 @@ jobs:
               : (mobileLike ? 1.18 : 1.00)) * inversePresentation;
           let scaleMul = (isRailMode
               ? (mobileLike ? 1.80 : 1.80)
-              : (mobileLike ? 1.34 : 1.55)) * inversePresentation;`;
-          if (isolatedCardRail.split(oldScaleConstants).length !== 2)
-            throw new Error('Desktop maximize scale constants must be unique');
-          writeFileSync(cardRailPath, isolatedCardRail.replace(oldScaleConstants, newScaleConstants));
+              : (mobileLike ? 1.34 : 1.55)) * inversePresentation;\`;
+          writeFileSync(cardRailPath, isolatedCardRail.replace(scalePattern, newScaleConstants));
 
           const mainPath = 'source/site/src/main.js';
           const main = readFileSync(mainPath, 'utf8');

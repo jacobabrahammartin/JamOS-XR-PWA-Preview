@@ -46,6 +46,52 @@ jobs:
         run: |
           cp preview/preview-overrides/JamOSCaptureRecorder.js source/site/src/JamOSCaptureRecorder.js
           cp preview/preview-overrides/JamOSInternalCapture.js source/site/src/JamOSInternalCapture.js
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+
+          const cardRailPath = 'source/site/src/CardRail.js';
+          const cardRail = readFileSync(cardRailPath, 'utf8');
+          const zenithAnchor = '        const zenithActiveIndex = this.#getZenithActiveIndex(centerIndex);';
+          const zenithPatch = `        const zenithActiveIndex = this.#getZenithActiveIndex(centerIndex);
+          const zenithExclusive = this._zenithExpandedTarget && zenithActiveIndex >= 0;
+          if (zenithExclusive && i !== zenithActiveIndex) {
+              g.visible = false;
+              c.plane.material.opacity = 0;
+              return;
+          }`;
+          if (cardRail.split(zenithAnchor).length !== 2)
+            throw new Error('Desktop maximize isolation anchor must be unique');
+          const isolatedCardRail = cardRail.replace(zenithAnchor, zenithPatch);
+
+          const oldScaleConstants = `        const maxScaleMul = (isRailMode
+              ? (mobileLike ? 2.10 : 3.60)
+              : (mobileLike ? 1.58 : 2.34)) * inversePresentation;
+          const minScaleMul = (isRailMode
+              ? (mobileLike ? 1.50 : 2.20)
+              : (mobileLike ? 1.18 : 1.76)) * inversePresentation;
+          let scaleMul = (isRailMode
+              ? (mobileLike ? 1.80 : 2.90)
+              : (mobileLike ? 1.34 : 1.94)) * inversePresentation;`;
+          const newScaleConstants = `        const maxScaleMul = (isRailMode
+              ? (mobileLike ? 2.10 : 2.60)
+              : (mobileLike ? 1.58 : 2.20)) * inversePresentation;
+          const minScaleMul = (isRailMode
+              ? (mobileLike ? 1.50 : 1.00)
+              : (mobileLike ? 1.18 : 1.00)) * inversePresentation;
+          let scaleMul = (isRailMode
+              ? (mobileLike ? 1.80 : 1.80)
+              : (mobileLike ? 1.34 : 1.55)) * inversePresentation;`;
+          if (isolatedCardRail.split(oldScaleConstants).length !== 2)
+            throw new Error('Desktop maximize scale constants must be unique');
+          writeFileSync(cardRailPath, isolatedCardRail.replace(oldScaleConstants, newScaleConstants));
+
+          const mainPath = 'source/site/src/main.js';
+          const main = readFileSync(mainPath, 'utf8');
+          const oldCardImport = 'CardRail.js?v=peek-zenith-1';
+          if (main.split(oldCardImport).length !== 2)
+            throw new Error('CardRail cache token must be unique');
+          writeFileSync(mainPath, main.replace(oldCardImport, 'CardRail.js?v=desktop-maximize-1'));
+          NODE
           node --check source/site/src/JamOSInternalCapture.js
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';

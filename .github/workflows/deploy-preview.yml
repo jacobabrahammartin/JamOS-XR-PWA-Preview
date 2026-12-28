@@ -63,11 +63,15 @@ jobs:
             throw new Error('Desktop maximize isolation anchor must be unique');
           const isolatedCardRail = cardRail.replace(zenithAnchor, zenithPatch);
 
-          const scalePattern = /        const maxScaleMul = \\(isRailMode[\\s\\S]*?        let scaleMul = \\(isRailMode[\\s\\S]*?\\) \\* inversePresentation;/g;
-          const scaleMatches = [...isolatedCardRail.matchAll(scalePattern)];
-          if (scaleMatches.length !== 1)
+          const scaleStart = isolatedCardRail.indexOf('        const maxScaleMul = (isRailMode');
+          const scaleStartCount = isolatedCardRail.split('        const maxScaleMul = (isRailMode').length - 1;
+          const letStart = isolatedCardRail.indexOf('        let scaleMul = (isRailMode', scaleStart);
+          const letStartCount = isolatedCardRail.split('        let scaleMul = (isRailMode').length - 1;
+          const scaleEndMarker = ' * inversePresentation;';
+          const scaleEnd = isolatedCardRail.indexOf(scaleEndMarker, letStart);
+          if (scaleStartCount !== 1 || letStartCount !== 1 || scaleStart < 0 || letStart < scaleStart || scaleEnd < 0)
             throw new Error('Desktop maximize scale constants must be uniquely identifiable');
-          const newScaleConstants = \`        const maxScaleMul = (isRailMode
+          const newScaleConstants = `        const maxScaleMul = (isRailMode
               ? (mobileLike ? 2.10 : 2.60)
               : (mobileLike ? 1.58 : 2.20)) * inversePresentation;
           const minScaleMul = (isRailMode
@@ -75,8 +79,10 @@ jobs:
               : (mobileLike ? 1.18 : 1.00)) * inversePresentation;
           let scaleMul = (isRailMode
               ? (mobileLike ? 1.80 : 1.80)
-              : (mobileLike ? 1.34 : 1.55)) * inversePresentation;\`;
-          writeFileSync(cardRailPath, isolatedCardRail.replace(scalePattern, newScaleConstants));
+              : (mobileLike ? 1.34 : 1.55)) * inversePresentation;`;
+          const scaledCardRail = isolatedCardRail.slice(0, scaleStart) + newScaleConstants
+            + isolatedCardRail.slice(scaleEnd + scaleEndMarker.length);
+          writeFileSync(cardRailPath, scaledCardRail);
 
           const mainPath = 'source/site/src/main.js';
           const main = readFileSync(mainPath, 'utf8');

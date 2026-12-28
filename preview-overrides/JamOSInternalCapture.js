@@ -41,7 +41,7 @@ export class JamOSInternalCapture {
             subtree: true,
             childList: true,
             attributes: true,
-            attributeFilter: ['class', 'style', 'hidden', 'open'],
+            attributeFilter: ['hidden', 'open', 'aria-expanded', 'data-state', 'data-jamos-state'],
         });
         await new Promise((resolve, reject) => {
             this.resolveFirst = resolve;
@@ -201,7 +201,8 @@ export class JamOSInternalCapture {
                 this.overlay = image;
         }
         catch (error) {
-            this.error = error;
+            if (!this.stream)
+                this.error = error;
         }
         finally {
             this.pending = false;

@@ -69,17 +69,14 @@ export class JamOSInternalCapture {
             attributeFilter: ['hidden', 'open', 'aria-expanded', 'data-state', 'data-jamos-state'],
         });
 
-        await new Promise((resolve, reject) => {
-            this.resolveFirst = resolve;
-            this.rejectFirst = reject;
-            this.firstTimer = setTimeout(
-                () => reject(new Error('JamOS renderer did not deliver a capture frame')),
-                10_000,
-            );
-        });
+        // Do not wait for JamOS's normal renderer hook during startup.
+        // The recorder may be invoked on the welcome/early screen before that
+        // hook is active. A direct first composite makes initialization
+        // deterministic and prevents the state machine from resetting.
+        this.onFrame();
 
-        // Defer the optional DOM layer until after the first video frame has
-        // reached the stream. It is never part of the startup critical path.
+        // Defer the optional DOM layer until after the first capture composite.
+        // It is never part of the startup critical path.
         this.scheduleOverlayRefresh();
         return this.stream;
     }
@@ -273,6 +270,8 @@ export class JamOSInternalCapture {
     dispose() {
         this.closed = true;
         clearTimeout(this.firstTimer);
+        this.resolveFirst = null;
+        this.rejectFirst = null;
         if (this.overlayRefreshTimer !== null) {
             globalThis.cancelIdleCallback?.(this.overlayRefreshTimer);
             globalThis.clearTimeout?.(this.overlayRefreshTimer);

@@ -967,7 +967,10 @@ export class JamOSCaptureRecorder {
         return Object.freeze({
             state: this.state,
             error: this.lastError,
-            screenCaptureAvailable: typeof globalThis.navigator?.mediaDevices?.getDisplayMedia === "function",
+            screenCaptureAvailable: typeof globalThis.HTMLCanvasElement?.prototype?.captureStream === "function",
+            source: "internal-jamos",
+            capturedFrames: this.internalCapture?.frames ?? 0,
+            sourceError: this.internalCapture?.error?.message ?? "",
             lastGestureResult: this.lastGestureResult,
             preset: this.preset,
             captureMethod: this.captureMethod,
@@ -1447,6 +1450,7 @@ export class JamOSCaptureRecorder {
             throw new Error("WebCodecs recorder missing");
         if (state.mode === "worker") {
             try {
+                state.worker.postMessage({ type: "stop" });
                 await state.donePromise;
             }
             finally {
@@ -1511,9 +1515,7 @@ export class JamOSCaptureRecorder {
             : JAMOS_CAPTURE_STATES.DORMANT;
         this.stopRequested = false;
         this.guide?.setCaptureExcluded(false);
-        this.state === JAMOS_CAPTURE_STATES.DISABLED
-            ? this.guide?.setState(JAMOS_CAPTURE_STATES.DISABLED)
-            : this.guide?.flashRed();
+        this.guide?.setState(this.state);
         return false;
     }
 }

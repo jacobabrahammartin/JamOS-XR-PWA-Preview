@@ -1102,7 +1102,7 @@ export class JamOSCaptureRecorder {
         this.captureTarget = target;
 
         try {
-            const { JamOSInternalCapture } = await import("./JamOSInternalCapture.js?v=internal-3");
+            const { JamOSInternalCapture } = await import("./JamOSInternalCapture.js?v=internal-4");
             this.internalCapture = new JamOSInternalCapture(target);
             this.stream = await this.internalCapture.start();
             this.videoTrack = this.stream.getVideoTracks()[0];

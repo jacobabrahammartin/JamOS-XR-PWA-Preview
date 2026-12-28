@@ -45,6 +45,7 @@ jobs:
       - name: Validate PWA, viewport, welcome and portrait contracts
         run: |
           node --check source/site/src/main.js
+          node --check source/site/src/JamOSCaptureRecorder.js
           node --check source/site/src/web/search-card-rail/JamOSWebSearchCardRail.js
           node --check source/site/sw.js
           node --check source/site/src/CardRail.js

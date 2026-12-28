@@ -16,7 +16,7 @@
 
 //#region Private production configuration
 
-const JAMOS_CAPTURE_FEATURE_ENABLED = true;
+const JAMOS_CAPTURE_FEATURE_ENABLED = false;
 const JAMOS_CAPTURE_PRESET = "1080p"; // Change privately to "4k" for UHD capture.
 const JAMOS_CAPTURE_FRAME_RATE = 60;
 const JAMOS_CAPTURE_AUDIO_ENABLED = false;

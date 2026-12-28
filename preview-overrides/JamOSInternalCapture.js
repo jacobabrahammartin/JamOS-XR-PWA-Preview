@@ -1,24 +1,48 @@
-import { CrossOriginResourceInliner } from './CrossOriginResourceInliner.js';
-
 //#region Internal JamOS frame source
-// Composites JamOS only. The guide lives outside <body> and is never copied.
+// Composites JamOS into a dedicated capture canvas without creating a second
+// Three.js scene renderer. The guide is outside <body> and is never copied.
+const CAPTURE_FRAME_RATE = 30;
+const MIN_OVERLAY_REFRESH_INTERVAL_MS = 4_000;
+const OVERLAY_REFRESH_DELAY_MS = 1_200;
+
+function collectSameOriginCssText() {
+    let cssText = '';
+    for (const sheet of document.styleSheets) {
+        try {
+            for (const rule of sheet.cssRules ?? [])
+                cssText += rule.cssText + '\n';
+        }
+        catch {
+            // Cross-origin stylesheets are omitted; the recording must continue.
+        }
+    }
+    return cssText;
+}
+
+function removeCaptureExcludedNodes(root) {
+    root.querySelectorAll(
+        'canvas, video, script, iframe, [data-jamos-capture-guide], .jamos-magnifier-root',
+    ).forEach(node => node.remove());
+}
+
 export class JamOSInternalCapture {
     constructor(target) {
         this.target = target;
-        this.frameRate = Math.min(target.frameRate, 30);
+        this.frameRate = Math.min(target.frameRate, CAPTURE_FRAME_RATE);
         this.canvas = document.createElement('canvas');
         this.canvas.width = target.width;
         this.canvas.height = target.height;
         this.context = this.canvas.getContext('2d', { alpha: false });
-        this.inliner = new CrossOriginResourceInliner({ fetchTimeoutMs: 3000 });
         this.overlay = null;
         this.surfaces = [];
         this.pending = false;
         this.closed = false;
         this.overlayDirty = true;
+        this.overlayUnavailable = false;
         this.lastOverlay = -Infinity;
         this.lastFrame = -Infinity;
         this.nextSurfaceRefresh = -Infinity;
+        this.overlayRefreshTimer = null;
         this.frames = 0;
         this.error = null;
         this.onFrame = this.onFrame.bind(this);
@@ -30,10 +54,11 @@ export class JamOSInternalCapture {
     async start() {
         if (!this.context || typeof this.canvas.captureStream !== 'function')
             throw new Error('Internal canvas recording is unavailable in this browser');
+
         this.refreshSurfaces();
-        await this.refreshOverlay();
-        if (this.error)
-            throw this.error;
+
+        // The stream is created before any DOM work. A snapshot failure or a
+        // slow interface tree can no longer block recorder startup.
         this.stream = this.canvas.captureStream(this.frameRate);
         window.addEventListener('jamos:capture-frame', this.onFrame);
         window.addEventListener('resize', this.onResize, { passive: true });
@@ -43,24 +68,31 @@ export class JamOSInternalCapture {
             attributes: true,
             attributeFilter: ['hidden', 'open', 'aria-expanded', 'data-state', 'data-jamos-state'],
         });
+
         await new Promise((resolve, reject) => {
             this.resolveFirst = resolve;
             this.rejectFirst = reject;
             this.firstTimer = setTimeout(
                 () => reject(new Error('JamOS renderer did not deliver a capture frame')),
-                10000,
+                10_000,
             );
         });
+
+        // Defer the optional DOM layer until after the first video frame has
+        // reached the stream. It is never part of the startup critical path.
+        this.scheduleOverlayRefresh();
         return this.stream;
     }
 
     onMutation() {
-        this.overlayDirty = true;
+        if (!this.overlayUnavailable)
+            this.overlayDirty = true;
     }
 
     onResize() {
         this.refreshSurfaces();
-        this.overlayDirty = true;
+        if (!this.overlayUnavailable)
+            this.overlayDirty = true;
     }
 
     refreshSurfaces() {
@@ -86,16 +118,18 @@ export class JamOSInternalCapture {
         }
         surfaces.sort((a, b) => a.zIndex - b.zIndex);
         this.surfaces = surfaces;
-        this.nextSurfaceRefresh = performance.now() + 1000;
+        this.nextSurfaceRefresh = performance.now() + 1_000;
     }
 
     onFrame() {
         if (this.closed || this.error)
             return;
+
         const now = performance.now();
-        if (now - this.lastFrame < 1000 / this.frameRate - 1)
+        if (now - this.lastFrame < 1_000 / this.frameRate - 1)
             return;
         this.lastFrame = now;
+
         try {
             if (now >= this.nextSurfaceRefresh)
                 this.refreshSurfaces();
@@ -104,6 +138,7 @@ export class JamOSInternalCapture {
             const width = window.innerWidth;
             const height = window.innerHeight;
             const scale = Math.min(this.canvas.width / width, this.canvas.height / height);
+
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.fillStyle = '#000';
             ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -136,13 +171,18 @@ export class JamOSInternalCapture {
 
             if (!this.frames)
                 ctx.getImageData(0, 0, 1, 1);
+
             this.frames++;
             clearTimeout(this.firstTimer);
             this.resolveFirst?.();
             this.resolveFirst = null;
 
-            if (this.overlayDirty && !this.pending && now - this.lastOverlay >= 750)
+            if (!this.overlayUnavailable
+                && this.overlayDirty
+                && !this.pending
+                && now - this.lastOverlay >= MIN_OVERLAY_REFRESH_INTERVAL_MS) {
                 this.scheduleOverlayRefresh();
+            }
         }
         catch (error) {
             this.error = error;
@@ -151,44 +191,58 @@ export class JamOSInternalCapture {
     }
 
     scheduleOverlayRefresh() {
+        if (this.closed || this.pending || this.overlayUnavailable)
+            return;
+
         this.overlayDirty = false;
-        const refresh = () => void this.refreshOverlay();
+        const refresh = () => {
+            this.overlayRefreshTimer = null;
+            void this.refreshOverlay();
+        };
+
         if (typeof window.requestIdleCallback === 'function')
-            window.requestIdleCallback(refresh, { timeout: 1500 });
+            this.overlayRefreshTimer = window.requestIdleCallback(
+                refresh,
+                { timeout: 3_000 },
+            );
         else
-            window.setTimeout(refresh, 250);
+            this.overlayRefreshTimer = window.setTimeout(refresh, OVERLAY_REFRESH_DELAY_MS);
     }
 
     async refreshOverlay() {
-        if (this.closed || this.pending)
+        if (this.closed || this.pending || this.overlayUnavailable)
             return;
+
         this.pending = true;
         this.lastOverlay = performance.now();
+
         try {
             const width = window.innerWidth;
             const height = window.innerHeight;
             const clone = document.body.cloneNode(true);
-            await this.inliner.prepareCloneForSnapshot(document.body, clone, {
-                removeSelectors: [
-                    'canvas',
-                    'video',
-                    'script',
-                    'iframe',
-                    '[data-jamos-capture-guide]',
-                    '.jamos-magnifier-root',
-                ],
-            });
-            if (this.closed)
-                return;
+
+            // Keep this snapshot deliberately lightweight. The previous
+            // computed-style/resource-inlining walk was the source of the
+            // startup freeze on Android and could abort the entire recording.
+            removeCaptureExcludedNodes(clone);
+            const cssText = collectSameOriginCssText();
+            if (cssText) {
+                const style = document.createElement('style');
+                style.textContent = cssText;
+                clone.prepend(style);
+            }
+
             clone.style.setProperty('background', 'transparent', 'important');
             clone.style.setProperty('margin', '0', 'important');
             clone.style.setProperty('width', width + 'px', 'important');
             clone.style.setProperty('height', height + 'px', 'important');
+
             const xml = new XMLSerializer().serializeToString(clone);
             const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'
                 + width + '" height="' + height
                 + '"><foreignObject width="100%" height="100%">'
                 + xml + '</foreignObject></svg>';
+
             const image = new Image();
             await new Promise((resolve, reject) => {
                 image.onload = resolve;
@@ -197,12 +251,15 @@ export class JamOSInternalCapture {
                 );
                 image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
             });
+
             if (!this.closed)
                 this.overlay = image;
         }
-        catch (error) {
-            if (!this.stream)
-                this.error = error;
+        catch {
+            // The WebGL/video surfaces remain a valid JamOS recording even if
+            // the optional DOM overlay cannot be rasterized on this browser.
+            this.overlayUnavailable = true;
+            this.overlayDirty = false;
         }
         finally {
             this.pending = false;
@@ -212,11 +269,15 @@ export class JamOSInternalCapture {
     dispose() {
         this.closed = true;
         clearTimeout(this.firstTimer);
+        if (this.overlayRefreshTimer !== null) {
+            globalThis.cancelIdleCallback?.(this.overlayRefreshTimer);
+            globalThis.clearTimeout?.(this.overlayRefreshTimer);
+            this.overlayRefreshTimer = null;
+        }
         this.mutationObserver.disconnect();
         window.removeEventListener('jamos:capture-frame', this.onFrame);
         window.removeEventListener('resize', this.onResize);
         this.stream?.getTracks().forEach(track => track.stop());
-        this.inliner.dispose();
         this.overlay = null;
         this.surfaces = [];
     }

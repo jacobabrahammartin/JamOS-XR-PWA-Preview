@@ -25,6 +25,77 @@ function removeCaptureExcludedNodes(root) {
     ).forEach(node => node.remove());
 }
 
+class JamOSAudioCapture {
+    constructor() {
+        this.context = null;
+        this.destination = null;
+        this.sources = new Map();
+        this.soundAuthority = null;
+        this.nextRefresh = -Infinity;
+    }
+
+    async start() {
+        const AudioContextConstructor = window.AudioContext ?? window.webkitAudioContext;
+        if (typeof AudioContextConstructor !== 'function')
+            return null;
+
+        try {
+            this.context = new AudioContextConstructor();
+            this.destination = this.context.createMediaStreamDestination();
+            await this.context.resume().catch(() => undefined);
+            const soundModule = await import('./JamOSSystemSounds.js?v=capture-audio-1')
+                .catch(() => null);
+            this.soundAuthority = soundModule?.JamOSSystemSounds?.i ?? null;
+            this.refresh();
+            return this.destination.stream.getAudioTracks()[0] ?? null;
+        }
+        catch {
+            this.dispose();
+            return null;
+        }
+    }
+
+    refresh() {
+        if (!this.context || !this.destination)
+            return;
+
+        const elements = [
+            ...document.querySelectorAll('audio, video'),
+            ...this.soundAuthority?._pools?.values?.() ?? [],
+        ].flatMap(pool => Array.isArray(pool) ? pool : [pool]);
+
+        for (const element of new Set(elements)) {
+            if (this.sources.has(element))
+                continue;
+            try {
+                const source = this.context.createMediaElementSource(element);
+                source.connect(this.context.destination);
+                source.connect(this.destination);
+                this.sources.set(element, source);
+            }
+            catch {
+                // A media element already owned by another audio graph stays
+                // on its original graph and cannot be duplicated safely.
+            }
+        }
+        this.nextRefresh = performance.now() + 1_000;
+    }
+
+    dispose() {
+        for (const source of this.sources.values()) {
+            try {
+                source.disconnect();
+            }
+            catch { }
+        }
+        this.sources.clear();
+        void this.context?.close?.().catch?.(() => undefined);
+        this.context = null;
+        this.destination = null;
+        this.soundAuthority = null;
+    }
+}
+
 export class JamOSInternalCapture {
     constructor(target) {
         this.target = target;
@@ -42,6 +113,9 @@ export class JamOSInternalCapture {
         this.lastOverlay = -Infinity;
         this.lastFrame = -Infinity;
         this.nextSurfaceRefresh = -Infinity;
+        this.audioCapture = null;
+        this.audioTrack = null;
+        this.nextAudioRefresh = -Infinity;
         this.overlayRefreshTimer = null;
         this.frames = 0;
         this.error = null;
@@ -60,6 +134,10 @@ export class JamOSInternalCapture {
         // The stream is created before any DOM work. A snapshot failure or a
         // slow interface tree can no longer block recorder startup.
         this.stream = this.canvas.captureStream(this.frameRate);
+        this.audioCapture = new JamOSAudioCapture();
+        this.audioTrack = await this.audioCapture.start();
+        if (this.audioTrack)
+            this.stream.addTrack(this.audioTrack);
         window.addEventListener('jamos:capture-frame', this.onFrame);
         window.addEventListener('resize', this.onResize, { passive: true });
         this.mutationObserver.observe(document.body, {
@@ -130,6 +208,8 @@ export class JamOSInternalCapture {
         try {
             if (now >= this.nextSurfaceRefresh)
                 this.refreshSurfaces();
+            if (this.audioCapture && now >= this.nextAudioRefresh)
+                this.audioCapture.refresh();
 
             const ctx = this.context;
             const width = window.innerWidth;
@@ -281,6 +361,9 @@ export class JamOSInternalCapture {
         window.removeEventListener('jamos:capture-frame', this.onFrame);
         window.removeEventListener('resize', this.onResize);
         this.stream?.getTracks().forEach(track => track.stop());
+        this.audioCapture?.dispose();
+        this.audioCapture = null;
+        this.audioTrack = null;
         this.overlay = null;
         this.surfaces = [];
     }

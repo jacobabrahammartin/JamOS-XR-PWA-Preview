@@ -77,7 +77,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
           const file = 'source/site/index.html';
-          const original = readFileSync(file, 'utf8').replace(/JamOSCaptureRecorder\\.js\\?v=[^"']+/g, 'JamOSCaptureRecorder.js?v=perimeter-toggle-1');
+          const original = readFileSync(file, 'utf8').replace('JamOSCaptureRecorder.js?v=capture-pass-6', 'JamOSCaptureRecorder.js?v=perimeter-toggle-1');
           const keyboardLink = '    <link rel="stylesheet" href="./assets/web/pwa/keyboard-thin-chevron.css?v=pwa-thin-chevron-1" />';
           const spatialLink = '    <link rel="stylesheet" href="./assets/web/pwa/folding-space-wheel.css?v=pwa-folding-space-2" />';
           const portraitChromeLink = '    <link rel="stylesheet" href="./assets/web/pwa/portrait-chrome-layout.css?v=pwa-portrait-chrome-3" />';

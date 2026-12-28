@@ -45,7 +45,7 @@ jobs:
       - name: Validate PWA, viewport, welcome and portrait contracts
         run: |
           node --check source/site/src/main.js
-          # Private perimeter capture is sourced from the feature branch; viewport-edge pass is explicit.
+          # Private perimeter capture is sourced from the feature branch; viewport-edge and mobile timing pass are explicit.
           node --check source/site/src/JamOSCaptureRecorder.js
           node --check source/site/src/web/search-card-rail/JamOSWebSearchCardRail.js
           node --check source/site/sw.js

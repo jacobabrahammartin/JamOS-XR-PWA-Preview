@@ -45,7 +45,7 @@ jobs:
       - name: Validate PWA, viewport, welcome and portrait contracts
         run: |
           node --check source/site/src/main.js
-          # Private perimeter capture is sourced from the feature branch; browser MP4 worker and monitor-scope pass are explicit.
+          # Private perimeter capture is sourced from the feature branch; corrected browser MP4 backend syntax is explicit.
           node --check source/site/src/JamOSCaptureRecorder.js
           node --check source/site/src/JamOSCaptureWebCodecsWorker.js
           node --check source/site/src/web/search-card-rail/JamOSWebSearchCardRail.js

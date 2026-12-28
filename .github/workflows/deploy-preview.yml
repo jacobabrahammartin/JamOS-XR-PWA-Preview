@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Capture feedback pass: 08833bcb799db771086281b881c375a29a2bdf95
+      # XR asset restoration pass: 1b61c100435f0530209908218bcc4be216dc0e37
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:

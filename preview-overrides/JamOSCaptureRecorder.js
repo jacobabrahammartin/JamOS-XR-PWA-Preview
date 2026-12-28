@@ -80,6 +80,11 @@ const CAPTURE_GUIDE_COLORS = Object.freeze({
 
 const CAPTURE_GUIDE_FLASH_DURATION_MS = 560;
 const CAPTURE_GUIDE_MIN_HIT_SIZE_PX = 44;
+const DESKTOP_CAPTURE_SHORTCUT = Object.freeze({
+    code: "KeyR",
+    altKey: true,
+    shiftKey: true,
+});
 
 export const CAPTURE_GESTURE_ACTIONS = Object.freeze({
     [JAMOS_CAPTURE_STATES.DORMANT]: "start",
@@ -473,6 +478,20 @@ class JamOSPerimeterGuide {
 
 function perimeterLength(rect) {
     return 2 * ((rect.right - rect.left) + (rect.bottom - rect.top));
+}
+
+function pointOnPerimeter(rect, distance) {
+    const width = rect.right - rect.left;
+    const height = rect.bottom - rect.top;
+    const length = perimeterLength(rect);
+    const d = ((distance % length) + length) % length;
+    if (d <= width)
+        return [rect.left + d, rect.top];
+    if (d <= width + height)
+        return [rect.right, rect.top + d - width];
+    if (d <= width * 2 + height)
+        return [rect.right - (d - width - height), rect.bottom];
+    return [rect.left, rect.bottom - (d - width * 2 - height)];
 }
 
 function pointDistance(ax, ay, bx, by) {
@@ -961,6 +980,7 @@ export class JamOSCaptureRecorder {
         this.captureRestrictionTarget = null;
         this.captureRestrictionState = "inactive";
         this.lastError = "";
+        this.keyboardTraceAnimation = null;
     }
 
     getDiagnostics() {
@@ -990,10 +1010,14 @@ export class JamOSCaptureRecorder {
         this.gesture.attach();
         this.guide?.attach();
         this.guide?.setState(JAMOS_CAPTURE_STATES.DORMANT);
+        globalThis.window?.addEventListener("keydown", this.handleKeyboardShortcut, { capture: true });
         return this;
     }
 
     dispose() {
+        globalThis.window?.removeEventListener("keydown", this.handleKeyboardShortcut, { capture: true });
+        this.keyboardTraceAnimation?.cancel?.();
+        this.keyboardTraceAnimation = null;
         this.gesture.detach();
         this.guide?.setCaptureExcluded(false);
         this.guide?.setState(JAMOS_CAPTURE_STATES.DISABLED);
@@ -1013,6 +1037,58 @@ export class JamOSCaptureRecorder {
             return this.stop("perimeter-toggle");
     }
 
+    handleKeyboardShortcut = (event) => {
+        if (event?.repeat || event?.isComposing || event?.code !== DESKTOP_CAPTURE_SHORTCUT.code)
+            return;
+        const primaryModifier = Boolean(event.ctrlKey) !== Boolean(event.metaKey);
+        if (!primaryModifier
+            || event.altKey !== DESKTOP_CAPTURE_SHORTCUT.altKey
+            || event.shiftKey !== DESKTOP_CAPTURE_SHORTCUT.shiftKey
+            || isInteractiveTarget(event.target))
+            return;
+        const action = CAPTURE_GESTURE_ACTIONS[this.state];
+        if (!action)
+            return;
+        event.preventDefault?.();
+        event.stopPropagation?.();
+        this.animateKeyboardToggle(action);
+    };
+
+    animateKeyboardToggle(action) {
+        if (this.keyboardTraceAnimation || !this.guide)
+            return;
+        const viewport = readViewportSize();
+        const rect = createPerimeterRect(viewport.width, viewport.height);
+        const totalLength = perimeterLength(rect);
+        const duration = 720;
+        const startedAt = performance.now();
+        const trace = (now) => {
+            if (!this.keyboardTraceAnimation)
+                return;
+            const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
+            const [x, y] = pointOnPerimeter(rect, totalLength * progress);
+            this.guide.tracePoint(x, y);
+            if (progress < 1) {
+                this.keyboardTraceAnimation.frame = requestAnimationFrame(trace);
+                return;
+            }
+            this.keyboardTraceAnimation = null;
+            this.handleGesture({
+                direction: action === "start"
+                    ? JAMOS_CAPTURE_GESTURE_DIRECTIONS.CLOCKWISE
+                    : JAMOS_CAPTURE_GESTURE_DIRECTIONS.COUNTERCLOCKWISE,
+            });
+        };
+        this.keyboardTraceAnimation = {
+            frame: requestAnimationFrame(trace),
+            cancel: () => {
+                cancelAnimationFrame(this.keyboardTraceAnimation?.frame);
+                this.keyboardTraceAnimation = null;
+                this.guide?.clearProgress();
+            },
+        };
+    }
+
     async start(reason = "manual") {
         if (this.state !== JAMOS_CAPTURE_STATES.DORMANT)
             return false;
@@ -1020,8 +1096,6 @@ export class JamOSCaptureRecorder {
         this.state = JAMOS_CAPTURE_STATES.STARTING;
         this.guide?.setCaptureExcluded(false);
         this.guide?.setState(JAMOS_CAPTURE_STATES.STARTING);
-        if (!globalThis.navigator?.mediaDevices?.getDisplayMedia)
-            return this.fail(new Error("Screen Capture API unavailable"));
         this.stopRequested = false;
         const viewport = readViewportSize();
         const target = resolveCaptureDimensions(viewport.width, viewport.height, this.preset);

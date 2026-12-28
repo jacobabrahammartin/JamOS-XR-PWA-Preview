@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # XR Browser navigation pass: cd2336a5540bda3c923045c4d9f7fc421a6a217c
+      # XR Browser navigation pass: 71e0049000ee3179ee50c3b6d9a843e12efeea24
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:

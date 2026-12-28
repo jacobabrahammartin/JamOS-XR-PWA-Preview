@@ -45,6 +45,16 @@ jobs:
       - name: Apply PWA capture toggle
         run: |
           cp preview/preview-overrides/JamOSCaptureRecorder.js source/site/src/JamOSCaptureRecorder.js
+          cp preview/preview-overrides/JamOSInternalCapture.js source/site/src/JamOSInternalCapture.js
+          node --check source/site/src/JamOSInternalCapture.js
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const path = 'source/site/src/main.js';
+          const original = readFileSync(path, 'utf8');
+          const anchor = '    renderMainAndZenithForeground();\n    renderTTSOrbOverlay();';
+          if (original.split(anchor).length !== 2) throw new Error('Capture frame hook anchor must be unique');
+          writeFileSync(path, original.replace(anchor, anchor + '\n    if (window.__JAMOS_CAPTURE_RECORDER__?.internalCapture) window.dispatchEvent(new Event("jamos:capture-frame"));'));
+          NODE
       - name: Validate PWA, viewport, welcome and portrait contracts
         run: |
           node --check source/site/src/main.js
@@ -77,7 +87,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
           const file = 'source/site/index.html';
-          const original = readFileSync(file, 'utf8').replace('JamOSCaptureRecorder.js?v=capture-pass-6', 'JamOSCaptureRecorder.js?v=perimeter-toggle-1');
+          const original = readFileSync(file, 'utf8').replace('JamOSCaptureRecorder.js?v=capture-pass-6', 'JamOSCaptureRecorder.js?v=internal-capture-1');
           const keyboardLink = '    <link rel="stylesheet" href="./assets/web/pwa/keyboard-thin-chevron.css?v=pwa-thin-chevron-1" />';
           const spatialLink = '    <link rel="stylesheet" href="./assets/web/pwa/folding-space-wheel.css?v=pwa-folding-space-2" />';
           const portraitChromeLink = '    <link rel="stylesheet" href="./assets/web/pwa/portrait-chrome-layout.css?v=pwa-portrait-chrome-3" />';

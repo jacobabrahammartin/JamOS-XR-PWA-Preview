@@ -103,6 +103,8 @@ const AVC_CODEC_CANDIDATES = Object.freeze([
     "avc1.640034",
     "avc1.640028",
     "avc1.4d002a",
+    "avc1.42002a",
+    "avc1.420028",
 ]);
 
 //#endregion
@@ -1023,19 +1025,14 @@ export class JamOSCaptureRecorder {
         this.captureTarget = target;
 
         try {
-            // This call intentionally occurs directly inside the gesture-triggered
-            // start path so the browser can associate permission with user intent.
-            const stream = await requestDisplayMedia(target);
-            this.stream = stream;
-            this.videoTrack = stream.getVideoTracks?.()[0] ?? null;
+            const { JamOSInternalCapture } = await import("./JamOSInternalCapture.js?v=internal-1");
+            this.internalCapture = new JamOSInternalCapture(target);
+            this.stream = await this.internalCapture.start();
+            this.videoTrack = this.stream.getVideoTracks()[0];
             if (!this.videoTrack)
-                throw new Error("Screen capture returned no video track");
-
-            // Keep the full monitor capture. RestrictionTarget would reduce the
-            // recording to the JamOS page and would violate the OS-workflow scope.
-            // The guide is hidden before the recorder backend starts instead.
-            this.captureRestrictionState = "monitor";
-            this.guide?.setCaptureExcluded(true);
+                throw new Error("Internal JamOS capture returned no video track");
+            this.captureRestrictionState = "internal-jamos";
+            this.guide?.setCaptureExcluded(false);
             this.captureSettings = readTrackDimensions(this.videoTrack, target);
             if (JAMOS_CAPTURE_STRICT_SOURCE_DIMENSIONS
                 && !hasRequestedDimensions(this.captureSettings, target)) {
@@ -1047,7 +1044,7 @@ export class JamOSCaptureRecorder {
             }
 
             this.videoTrack.addEventListener("ended", this.handleTrackEnded, { once: true });
-            const nativeStarted = this.startNativeRecorder(target);
+            const nativeStarted = await this.startNativeRecorder(target);
             if (!nativeStarted)
                 await this.startWebCodecsRecorder(target);
             this.state = JAMOS_CAPTURE_STATES.RECORDING;
@@ -1067,6 +1064,7 @@ export class JamOSCaptureRecorder {
         this.state = JAMOS_CAPTURE_STATES.FINALIZING;
         this.guide?.setState(JAMOS_CAPTURE_STATES.FINALIZING);
         try {
+            if (this.internalCapture?.error) throw this.internalCapture.error;
             if (this.captureMethod === "media-recorder")
                 await this.stopNativeRecorder();
             else if (this.captureMethod === "webcodecs")
@@ -1111,7 +1109,7 @@ export class JamOSCaptureRecorder {
             this.stopRequested = true;
     };
 
-    startNativeRecorder(target) {
+    async startNativeRecorder(target) {
         const constructor = globalThis.MediaRecorder;
         const mimeType = chooseMp4MimeType(constructor);
         if (!constructor || !mimeType || !this.stream)
@@ -1131,10 +1129,16 @@ export class JamOSCaptureRecorder {
             recorder.addEventListener("error", (event) => {
                 this.nativeError = event.error ?? new Error("MediaRecorder error");
             });
-            recorder.start(1_000);
+            await new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error("Recorder startup timed out")), 10000);
+                recorder.addEventListener("start", () => { clearTimeout(timer); resolve(); }, { once: true });
+                recorder.addEventListener("error", event => { clearTimeout(timer); reject(event.error ?? new Error("Recorder startup failed")); }, { once: true });
+                recorder.start(1_000);
+            });
             return true;
         }
         catch (error) {
+            if (this.mediaRecorder?.state === "recording") this.mediaRecorder.stop();
             this.mediaRecorder = null;
             this.mediaChunks.length = 0;
             this.captureMethod = "";
@@ -1194,8 +1198,9 @@ export class JamOSCaptureRecorder {
                     avcDecoderConfigRecord: chunk.description,
                 });
             }
+            state.firstTimestamp ??= Number.isFinite(chunk.timestamp) ? chunk.timestamp : 0;
             const timestamp = Number.isFinite(chunk.timestamp)
-                ? chunk.timestamp
+                ? Math.max(0, chunk.timestamp - state.firstTimestamp)
                 : state.frameIndex * state.frameDuration;
             const duration = Number.isFinite(chunk.duration)
                 ? chunk.duration
@@ -1465,6 +1470,8 @@ export class JamOSCaptureRecorder {
     }
 
     cleanupStream() {
+        this.internalCapture?.dispose();
+        this.internalCapture = null;
         if (this.webCodecs?.worker) {
             this.webCodecs.worker.removeEventListener("message", this.handleWebCodecsWorkerMessage);
             this.webCodecs.worker.removeEventListener("error", this.handleWebCodecsWorkerError);

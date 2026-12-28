@@ -226,11 +226,10 @@ export class JamOSInternalCapture {
             // startup freeze on Android and could abort the entire recording.
             removeCaptureExcludedNodes(clone);
             const cssText = collectSameOriginCssText();
-            if (cssText) {
-                const style = document.createElement('style');
-                style.textContent = cssText;
-                clone.prepend(style);
-            }
+            clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+            const base = document.createElement('base');
+            base.href = document.baseURI;
+            clone.prepend(base);
 
             clone.style.setProperty('background', 'transparent', 'important');
             clone.style.setProperty('margin', '0', 'important');
@@ -238,9 +237,14 @@ export class JamOSInternalCapture {
             clone.style.setProperty('height', height + 'px', 'important');
 
             const xml = new XMLSerializer().serializeToString(clone);
+            const safeCss = cssText.replaceAll(']]>', ']]]]><![CDATA[>');
+            const styleBlock = safeCss
+                ? '<style><![CDATA[' + safeCss + ']]></style>'
+                : '';
             const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'
                 + width + '" height="' + height
-                + '"><foreignObject width="100%" height="100%">'
+                + '">' + styleBlock
+                + '<foreignObject width="100%" height="100%">'
                 + xml + '</foreignObject></svg>';
 
             const image = new Image();

@@ -100,6 +100,8 @@ jobs:
           if (original.split(anchor).length !== 2) throw new Error('Capture frame hook anchor must be unique');
           writeFileSync(path, original.replace(anchor, anchor + '\n    if (window.__JAMOS_CAPTURE_RECORDER__?.internalCapture) window.dispatchEvent(new Event("jamos:capture-frame"));'));
           NODE
+      - name: Validate complete authored XR binaries before packaging
+        run: node source/tools/validate-xr-assets.mjs source/site/assets/xr
       - name: Validate PWA, viewport, welcome and portrait contracts
         run: |
           node --check source/site/src/main.js

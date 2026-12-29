@@ -309,3 +309,5 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
+
+# Audio pass 2026-12-29: redeploy source-branch BIOS/ripple and pooled SFX readiness fixes.

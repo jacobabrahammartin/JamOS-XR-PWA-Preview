@@ -159,6 +159,39 @@ jobs:
           );
           writeFileSync(file, withScripts, 'utf8');
           NODE
+      - name: Scope immersive XR asset URLs to the Pages preview
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const site = 'source/site';
+          const manifest = readFileSync(join(site, 'src/xr/assets/JamOSXRAssetManifest.js'), 'utf8');
+          const declared = [...manifest.matchAll(/(?:src|authoredSource):\s*['"]((?:\/assets\/xr\/)[^'"]+)['"]/g)]
+            .map(([, path]) => path);
+          const missing = declared.filter(path => !existsSync(join(site, decodeURIComponent(path.slice(1)))));
+          if (missing.length) throw new Error('Declared immersive XR assets absent: ' + missing.join(', '));
+
+          const visit = directory => readdirSync(directory, { withFileTypes: true }).forEach(entry => {
+            const file = join(directory, entry.name);
+            if (entry.isDirectory()) return visit(file);
+            if (!/\.(?:js|mjs|css)$/.test(entry.name)) return;
+            const original = readFileSync(file, 'utf8');
+            const scoped = original.replace(/(['"`])\/assets\/xr\//g, '$1./assets/xr/')
+              .replace(/(['"`])\/draco\//g, '$1./draco/');
+            if (scoped !== original) writeFileSync(file, scoped);
+          });
+          visit(join(site, 'src'));
+          const entry = readFileSync(join(site, 'src/xr/assets/JamOSXRAssetManifest.js'), 'utf8');
+          if (entry.includes("src: '/assets/xr/")) throw new Error('XR asset manifest still uses root URLs');
+          const hands = ['left', 'right'].filter(side => !existsSync(join(site, 'assets/xr/hands/holographic', side + '.glb')));
+          if (hands.length) console.warn('Holographic hand GLBs absent from source: ' + hands.join(', ') + '. Existing hand mesh renderer will log load failure.');
+          console.log('Verified ' + declared.length + ' declared XR paths; scoped runtime URLs to preview.');
+          NODE
+          node --check source/site/src/xr/assets/JamOSXRAssetManifest.js
+          node --check source/site/src/xr/hands/XRHolographicHandRenderer.js
+          node --check source/site/src/gltf/createGLTFLoader.js
       - name: Keep XR assets outside the Pages bundle
         run: |
           set -euo pipefail

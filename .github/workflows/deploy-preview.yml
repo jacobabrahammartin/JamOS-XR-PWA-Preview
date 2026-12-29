@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # XR asset relay + XR Browser layout source: 65f28c59494e32f931ba20353dfbc9db7c8d65ae
+      # XR asset relay + XR Browser layout source: 6ce19421bdbb8d5931e88703503d7a14f154b994
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:
@@ -262,7 +262,7 @@ jobs:
           const relay = '\n/* #region ' + relayMarker + ' */\nconst xrAssetBase = "https://raw.githubusercontent.com/jacobabrahammartin/JamOS-XR/' + sourceCommit + '/site/";\n/* #endregion */';
           const fetchAnchor = 'self.addEventListener("fetch", event => {\n    const url = new URL(event.request.url);';
           if (original.split(fetchAnchor).length !== 2) throw new Error('Service-worker fetch anchor must be unique');
-          const fetchPatch = 'self.addEventListener("fetch", event => {\n    const url = new URL(event.request.url);\n    const relativePath = url.origin === scope.origin && url.pathname.startsWith(scope.pathname)\n        ? url.pathname.slice(scope.pathname.length)\n        : "";\n    if (event.request.method === "GET" && relativePath.startsWith("assets/xr/")) {\n        event.respondWith(fetch(xrAssetBase + relativePath, { cache: "no-store", credentials: "omit" }));\n        return;\n    }';
+          const fetchPatch = 'self.addEventListener("fetch", event => {\n    const url = new URL(event.request.url);\n    const sameOriginGet = event.request.method === "GET"\n        && url.origin === scope.origin\n        && url.pathname.startsWith(scope.pathname);\n    const relativePath = sameOriginGet\n        ? url.pathname.slice(scope.pathname.length)\n        : "";\n    if (sameOriginGet && relativePath.startsWith("assets/xr/")) {\n        event.respondWith(fetch(xrAssetBase + relativePath, { cache: "no-store", credentials: "omit" }));\n        return;\n    }\n    if (sameOriginGet && /\\.(?:js|mjs|css|json|webmanifest)$/.test(url.pathname)) {\n        event.respondWith(fetch(event.request, { cache: "no-store", credentials: "omit" }));\n        return;\n    }';
           const patched = original.replace(anchor, anchor + relay).replace(fetchAnchor, fetchPatch)
             .replace('self.addEventListener("install", event => {', 'self.addEventListener("install", event => {\n    event.waitUntil(self.skipWaiting());')
             .replace('self.addEventListener("activate", event => {', 'self.addEventListener("activate", event => {\n    event.waitUntil(self.clients.claim());');

@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # XR asset restoration pass: 1b61c100435f0530209908218bcc4be216dc0e37
+      # XR non-GLB asset restoration pass: 094e265e259ae917eec1091f8c8570e530d82cda
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:

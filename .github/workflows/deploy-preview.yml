@@ -250,7 +250,7 @@ jobs:
         run: |
           set -euo pipefail
           SOURCE_COMMIT="$(git -C source rev-parse HEAD)" node --input-type=module <<'NODE'
-          import { readFileSync, writeFileSync, rmSync } from 'node:fs';
+          import { readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
           const path = 'source/site/sw.js';
           const sourceCommit = process.env.SOURCE_COMMIT;
           if (!/^[0-9a-f]{40}$/.test(sourceCommit)) throw new Error('Missing full XR source commit SHA');
@@ -262,12 +262,19 @@ jobs:
           const relay = '\n/* #region ' + relayMarker + ' */\nconst xrAssetBase = "https://raw.githubusercontent.com/jacobabrahammartin/JamOS-XR/' + sourceCommit + '/site/";\n/* #endregion */';
           const fetchAnchor = 'self.addEventListener("fetch", event => {\n    const url = new URL(event.request.url);';
           if (original.split(fetchAnchor).length !== 2) throw new Error('Service-worker fetch anchor must be unique');
-          const fetchPatch = 'self.addEventListener("fetch", event => {\n    const url = new URL(event.request.url);\n    const sameOriginGet = event.request.method === "GET"\n        && url.origin === scope.origin\n        && url.pathname.startsWith(scope.pathname);\n    const relativePath = sameOriginGet\n        ? url.pathname.slice(scope.pathname.length)\n        : "";\n    if (sameOriginGet && relativePath.startsWith("assets/xr/")) {\n        event.respondWith(fetch(xrAssetBase + relativePath, { cache: "no-store", credentials: "omit" }));\n        return;\n    }\n    if (sameOriginGet && /\\.(?:js|mjs|css|json|webmanifest)$/.test(url.pathname)) {\n        event.respondWith(fetch(event.request, { cache: "no-store", credentials: "omit" }));\n        return;\n    }';
+          const fetchPatch = 'self.addEventListener("fetch", event => {\n    const url = new URL(event.request.url);\n    const sameOriginGet = event.request.method === "GET"\n        && url.origin === scope.origin\n        && url.pathname.startsWith(scope.pathname);\n    const relativePath = sameOriginGet\n        ? url.pathname.slice(scope.pathname.length)\n        : "";\n    if (sameOriginGet && relativePath.startsWith("assets/xr/")) {\n        const localRequest = new Request(event.request, { cache: "no-store" });\n        event.respondWith(fetch(localRequest)\n            .then(response => response.ok\n                ? response\n                : fetch(xrAssetBase + relativePath, { cache: "no-store", credentials: "omit" })));\n        return;\n    }\n    if (sameOriginGet && /\\.(?:js|mjs|css|json|webmanifest)$/.test(url.pathname)) {\n        event.respondWith(fetch(event.request, { cache: "no-store", credentials: "omit" }));\n        return;\n    }';
           const patched = original.replace(anchor, anchor + relay).replace(fetchAnchor, fetchPatch)
             .replace('self.addEventListener("install", event => {', 'self.addEventListener("install", event => {\n    event.waitUntil(self.skipWaiting());')
             .replace('self.addEventListener("activate", event => {', 'self.addEventListener("activate", event => {\n    event.waitUntil(self.clients.claim());');
           writeFileSync(path, patched, 'utf8');
+          // Keep the first-entry environmental chooser panel in the Pages bundle.
+          // XR still uses the raw GitHub relay for the remaining large asset catalog,
+          // but this authored panel must be available before service-worker control exists.
+          const firstEntryEnvironmentalPanel = 'source/site/assets/xr/experience/xr_choose_experience_mode_selectable_panel.glb';
+          const firstEntryEnvironmentalPanelBytes = readFileSync(firstEntryEnvironmentalPanel);
           rmSync('source/site/assets/xr', { recursive: true, force: true });
+          mkdirSync('source/site/assets/xr/experience', { recursive: true });
+          writeFileSync(firstEntryEnvironmentalPanel, firstEntryEnvironmentalPanelBytes);
           NODE
           test ! -e source/site/assets/xr
       - name: Prepare isolated preview distribution

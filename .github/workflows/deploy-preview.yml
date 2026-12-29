@@ -276,7 +276,7 @@ jobs:
           mkdirSync('source/site/assets/xr/experience', { recursive: true });
           writeFileSync(firstEntryEnvironmentalPanel, firstEntryEnvironmentalPanelBytes);
           NODE
-          test ! -e source/site/assets/xr
+          test -s source/site/assets/xr/experience/xr_choose_experience_mode_selectable_panel.glb
       - name: Prepare isolated preview distribution
         run: |
           set -euo pipefail

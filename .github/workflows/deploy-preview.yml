@@ -232,6 +232,19 @@ jobs:
           NODE
           node --check source/site/src/xr/assets/JamOSXRAssetManifest.js
           node --check source/site/src/xr/hands/XRHolographicHandRenderer.js
+          node --check source/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js
+          node --check source/site/src/xr/hands/XRHandSurfaceProxyRig.js
+          node --check source/site/src/xr/hands/XRWristControlPresenter.js
+          node --check source/site/src/xr/wrist/XRWristCanonical4962Presentation.js
+          node --check source/site/src/xr/wrist/XRWristPresenter.js
+          node --check source/site/src/xr/wrist/XRWristPresentationMachine.js
+          node --check source/site/src/xr/wrist/XRWristGeneratedControlLayer.js
+          node --check source/site/src/xr/wrist/XRWristButtonVisuals.js
+          node --check source/site/src/xr/wrist/XRWristMaterializationSkin.js
+          node --check source/site/src/xr/wrist/XRWristMaterializationGeometry.js
+          node --check source/site/src/xr/wrist/XRWristGeometryAuthority.js
+          node --check source/site/src/xr/wrist/XRWristMaterials.js
+          node --check source/site/src/xr/wrist/XRWristEvents.js
           node --check source/site/src/gltf/createGLTFLoader.js
       - name: Keep XR assets outside the Pages bundle
         run: |

@@ -209,7 +209,9 @@ jobs:
           const fetchAnchor = 'self.addEventListener("fetch", event => {\n    const url = new URL(event.request.url);';
           if (original.split(fetchAnchor).length !== 2) throw new Error('Service-worker fetch anchor must be unique');
           const fetchPatch = 'self.addEventListener("fetch", event => {\n    const url = new URL(event.request.url);\n    const relativePath = url.origin === scope.origin && url.pathname.startsWith(scope.pathname)\n        ? url.pathname.slice(scope.pathname.length)\n        : "";\n    if (event.request.method === "GET" && relativePath.startsWith("assets/xr/")) {\n        event.respondWith(fetch(xrAssetBase + relativePath, { cache: "no-store", credentials: "omit" }));\n        return;\n    }';
-          const patched = original.replace(anchor, anchor + relay).replace(fetchAnchor, fetchPatch);
+          const patched = original.replace(anchor, anchor + relay).replace(fetchAnchor, fetchPatch)
+            .replace('self.addEventListener("install", event => {', 'self.addEventListener("install", event => {\\n    event.waitUntil(self.skipWaiting());')
+            .replace('self.addEventListener("activate", event => {', 'self.addEventListener("activate", event => {\\n    event.waitUntil(self.clients.claim());');
           writeFileSync(path, patched, 'utf8');
           rmSync('source/site/assets/xr', { recursive: true, force: true });
           NODE

@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # XR asset relay + XR Browser layout source: 146b84702b83fce48dd8c8e336c5b8294d838e86
+      # XR asset relay + XR Browser layout source: 8b158040c31d7c845a0dbb18bfee6a3939226992
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:
@@ -185,9 +185,21 @@ jobs:
           visit(join(site, 'src'));
           const entry = readFileSync(join(site, 'src/xr/assets/JamOSXRAssetManifest.js'), 'utf8');
           if (entry.includes("src: '/assets/xr/")) throw new Error('XR asset manifest still uses root URLs');
-          const hands = ['left', 'right'].filter(side => !existsSync(join(site, 'assets/xr/hands/holographic', side + '.glb')));
-          if (hands.length) console.warn('Holographic hand GLBs absent from source: ' + hands.join(', ') + '. Existing hand mesh renderer will log load failure.');
-          console.log('Verified ' + declared.length + ' declared XR paths; scoped runtime URLs to preview.');
+          const required = [
+            'hands/holographic/left.glb',
+            'hands/holographic/right.glb',
+            'immersive-card-rail/home/xr-home-immersive-card-rail.glb',
+            'immersive-card-rail/projects/xr-projects-immersive-card-rail.glb',
+            'text/card-spotlight-extrusion/home/about-me/title.glb',
+            'text/sectional-directive/xr-section-title-typing-text.glb',
+            'spatial-keyboard/spatial_ui_set_preview.glb',
+            'typeface/playlist-ui/individual_characters/uppercase/A.glb',
+            'typeface/playlist-ui/individual_characters/digits/D_0.glb',
+            'typeface/projects-blackbox-ui-sans-600/individual_characters/punctuation/DOT.glb',
+          ];
+          const missingRuntime = required.filter(path => !existsSync(join(site, 'assets/xr', path)));
+          if (missingRuntime.length) throw new Error('Immersive dynamic XR assets absent: ' + missingRuntime.join(', '));
+          console.log('Verified ' + declared.length + ' declared XR paths and ' + required.length + ' dynamic XR paths; scoped runtime URLs to preview.');
           NODE
           node --check source/site/src/xr/assets/JamOSXRAssetManifest.js
           node --check source/site/src/xr/hands/XRHolographicHandRenderer.js

@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # XR asset relay + XR Browser layout source: 6ce19421bdbb8d5931e88703503d7a14f154b994
+      # XR asset relay + deterministic first-load mesh fallback: source branch owns the runtime URL boundary
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:

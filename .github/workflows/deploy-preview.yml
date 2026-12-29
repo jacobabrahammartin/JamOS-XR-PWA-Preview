@@ -159,6 +159,28 @@ jobs:
           );
           writeFileSync(file, withScripts, 'utf8');
           NODE
+      - name: Keep XR assets outside the Pages bundle
+        run: |
+          set -euo pipefail
+          SOURCE_COMMIT="$(git -C source rev-parse HEAD)" node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync, rmSync } from 'node:fs';
+          const path = 'source/site/sw.js';
+          const sourceCommit = process.env.SOURCE_COMMIT;
+          if (!/^[0-9a-f]{40}$/.test(sourceCommit)) throw new Error('Missing full XR source commit SHA');
+          const original = readFileSync(path, 'utf8');
+          const relayMarker = 'jamos-pwa-xr-asset-relay';
+          if (original.includes(relayMarker)) throw new Error('XR asset relay already injected');
+          const anchor = 'const offlineUrl = new URL("offline.html", scope).href;';
+          if (original.split(anchor).length !== 2) throw new Error('Service-worker XR relay anchor must be unique');
+          const relay = '\n/* #region ' + relayMarker + ' */\nconst xrAssetBase = "https://raw.githubusercontent.com/jacobabrahammartin/JamOS-XR/' + sourceCommit + '/site/";\n/* #endregion */';
+          const fetchAnchor = 'self.addEventListener("fetch", event => {\n    const url = new URL(event.request.url);';
+          if (original.split(fetchAnchor).length !== 2) throw new Error('Service-worker fetch anchor must be unique');
+          const fetchPatch = 'self.addEventListener("fetch", event => {\n    const url = new URL(event.request.url);\n    const relativePath = url.origin === scope.origin && url.pathname.startsWith(scope.pathname)\n        ? url.pathname.slice(scope.pathname.length)\n        : "";\n    if (event.request.method === "GET" && relativePath.startsWith("assets/xr/")) {\n        event.respondWith(fetch(xrAssetBase + relativePath, { cache: "no-store", credentials: "omit" }));\n        return;\n    }';
+          const patched = original.replace(anchor, anchor + relay).replace(fetchAnchor, fetchPatch);
+          writeFileSync(path, patched, 'utf8');
+          rmSync('source/site/assets/xr', { recursive: true, force: true });
+          NODE
+          test ! -e source/site/assets/xr
       - name: Prepare isolated preview distribution
         run: |
           set -euo pipefail

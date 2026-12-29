@@ -24,7 +24,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # XR asset relay + XR Browser layout source: 8b158040c31d7c845a0dbb18bfee6a3939226992
+      # XR asset relay + XR Browser layout source: d884892dd9697ac4112ffc17a8d0dbd800907b79
       - name: Check out the PWA + handheld portrait feature branch
         uses: actions/checkout@v6
         with:

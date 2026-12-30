@@ -438,10 +438,10 @@ index 040ecd6..3c3e19c 100644
                          window.dispatchEvent(new CustomEvent('jamos:agent-tts-deactivate', { detail: { source: 'XRAgentTTSDeactivatePanelPresenter', xrNativeMeshPanel: true } }));
 diff --git a/site/src/xr/voice/XRLocalSpeechWorker.js b/site/src/xr/voice/XRLocalSpeechWorker.js
 new file mode 100644
-index 0000000..9f81d2a
+index 0000000..7f55efc
 --- /dev/null
 +++ b/site/src/xr/voice/XRLocalSpeechWorker.js
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,34 @@
 +// First use downloads the quantized model; inference runs off the XR render thread.
 +let modelPromise = null;
 +let queue = Promise.resolve();
@@ -449,7 +449,9 @@ index 0000000..9f81d2a
 +
 +async function model() {
 +    modelPromise ??= import('./vendor/kokoro.web.js').then(async ({ KokoroTTS, env }) => {
-+        env.wasmPaths = new URL('./vendor/', import.meta.url).href;
++        // Inference is local. The pinned ONNX runtime downloads separately so
++        // the already large Pages preview remains below its distribution cap.
++        env.wasmPaths = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1/dist/';
 +        return KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
 +            dtype: 'q8', device: 'wasm',
 +        });

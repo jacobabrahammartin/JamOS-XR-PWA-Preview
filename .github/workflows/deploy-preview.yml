@@ -337,3 +337,5 @@ jobs:
 # Qualified XR hand interaction source: 148b17f088c55dc9d883e3ea737f7b04182e5fa0
 
 # Hand presentation authority pass: 3b4bfc66e22befcb11af004b2cae8c7e67818b31
+
+# Restore XR hand runtime startup: aebd8ae87d121614a16bf421595b51da700d8703

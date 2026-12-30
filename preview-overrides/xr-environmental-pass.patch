@@ -1,0 +1,955 @@
+diff --git a/site/src/SpatialAutonomousAgentPanel.js b/site/src/SpatialAutonomousAgentPanel.js
+index 670820a..264699d 100644
+--- a/site/src/SpatialAutonomousAgentPanel.js
++++ b/site/src/SpatialAutonomousAgentPanel.js
+@@ -11,22 +11,22 @@ export class SpatialAutonomousAgentPanel extends THREE.Group {
+     constructor() {
+         super();
+         this.name = "SpatialAutonomousAgentPanel";
+-        this.shell = createGlassPanel(0.56, 0.28, 0.016, 0.035, 0x05233f, 0x1dc7ff, 0.22);
++        this.shell = createGlassPanel(0.98, 0.50, 0.016, 0.035, 0x05233f, 0x1dc7ff, 0.22);
+         this.add(this.shell);
+-        this.titleText = createTextPlane("Autonomous Agent", 0.42, 0.055, { fontSizePx: 60, fontWeight: "800", align: "left" });
+-        this.titleText.mesh.position.set(-0.03, 0.1, 0.013);
++        this.titleText = createTextPlane("Autonomous Agent", 0.68, 0.08, { fontSizePx: 60, fontWeight: "800", align: "left" });
++        this.titleText.mesh.position.set(-0.07, 0.17, 0.013);
+         this.add(this.titleText.mesh);
+-        this.statusText = createTextPlane("Idle", 0.16, 0.04, { fontSizePx: 38, textColor: "#83e6ff" });
+-        this.statusText.mesh.position.set(0.18, 0.1, 0.013);
++        this.statusText = createTextPlane("Idle", 0.22, 0.06, { fontSizePx: 38, textColor: "#83e6ff" });
++        this.statusText.mesh.position.set(0.33, 0.17, 0.013);
+         this.add(this.statusText.mesh);
+-        this.bodyText = createTextPlane("", 0.46, 0.12, { fontSizePx: 34, lineHeightPx: 42, align: "left", verticalAlign: "top", maxLines: 4 });
+-        this.bodyText.mesh.position.set(0, 0.0, 0.013);
++        this.bodyText = createTextPlane("", 0.84, 0.26, { fontSizePx: 38, lineHeightPx: 48, align: "left", verticalAlign: "top", maxLines: 6 });
++        this.bodyText.mesh.position.set(0, 0.015, 0.013);
+         this.add(this.bodyText.mesh);
+-        this.primaryButton = createSpatialButton({ width: 0.16, height: 0.05, label: "Start", plateColor: 0x0c294b, emissiveColor: 0x61dfff, glowColor: 0x12a8ff });
+-        this.primaryButton.root.position.set(0.1, -0.095, 0.018);
++        this.primaryButton = createSpatialButton({ width: 0.22, height: 0.066, label: "Start", plateColor: 0x0c294b, emissiveColor: 0x61dfff, glowColor: 0x12a8ff });
++        this.primaryButton.root.position.set(0.17, -0.18, 0.018);
+         this.add(this.primaryButton.root);
+-        this.secondaryButton = createSpatialButton({ width: 0.16, height: 0.05, label: "Mute", plateColor: 0x0c1f38, emissiveColor: 0x85ddff, glowColor: 0x0f8ff0 });
+-        this.secondaryButton.root.position.set(-0.09, -0.095, 0.018);
++        this.secondaryButton = createSpatialButton({ width: 0.22, height: 0.066, label: "Mute", plateColor: 0x0c1f38, emissiveColor: 0x85ddff, glowColor: 0x0f8ff0 });
++        this.secondaryButton.root.position.set(-0.17, -0.18, 0.018);
+         this.add(this.secondaryButton.root);
+     }
+     setCopy(title, body) {
+diff --git a/site/src/SpatialSectionTutorialGuide.js b/site/src/SpatialSectionTutorialGuide.js
+index fb3c5e6..514bb9f 100644
+--- a/site/src/SpatialSectionTutorialGuide.js
++++ b/site/src/SpatialSectionTutorialGuide.js
+@@ -2,6 +2,8 @@ import * as THREE from "three";
+ import { createGlassPanel, createTextPlane, createSpatialButton } from "./XRSpatialUIPrimitives.js";
+ const TMP_V0 = new THREE.Vector3();
+ const TMP_V1 = new THREE.Vector3();
++const TMP_V2 = new THREE.Vector3();
++const TMP_Q0 = new THREE.Quaternion();
+ export class SpatialSectionTutorialGuide extends THREE.Group {
+     object3d = this;
+     shell;
+@@ -14,18 +16,18 @@ export class SpatialSectionTutorialGuide extends THREE.Group {
+     onEvent;
+     currentStep = null;
+     target = null;
+-    anchorOffset = new THREE.Vector3(0.28, 0.12, 0);
++    anchorOffset = new THREE.Vector3(1.48, 0.12, 0.20);
+     desiredPosition = new THREE.Vector3();
+     desiredLookAt = new THREE.Vector3();
+     constructor(options = {}) {
+         super();
+         this.name = "SpatialSectionTutorialGuide";
+         this.onEvent = options.onEvent;
+-        const width = options.width ?? 0.58;
+-        const height = options.height ?? 0.34;
++        const width = options.width ?? 0.98;
++        const height = options.height ?? 0.54;
+         this.shell = createGlassPanel(width, height, 0.016, 0.035, 0x052240, 0x1cc8ff, 0.24);
+         this.add(this.shell);
+-        this.titleText = createTextPlane("Tutorial", width * 0.8, 0.065, {
++        this.titleText = createTextPlane("Tutorial", width * 0.8, 0.09, {
+             fontSizePx: 64,
+             textColor: "#dff9ff",
+             fontWeight: "800",
+@@ -34,7 +36,7 @@ export class SpatialSectionTutorialGuide extends THREE.Group {
+         });
+         this.titleText.mesh.position.set(-width * 0.06, height * 0.28, 0.012);
+         this.add(this.titleText.mesh);
+-        this.bodyText = createTextPlane("", width * 0.86, height * 0.42, {
++        this.bodyText = createTextPlane("", width * 0.86, height * 0.50, {
+             fontSizePx: 38,
+             lineHeightPx: 48,
+             textColor: "#bfefff",
+@@ -46,30 +48,30 @@ export class SpatialSectionTutorialGuide extends THREE.Group {
+         this.bodyText.mesh.position.set(0, 0.018, 0.012);
+         this.add(this.bodyText.mesh);
+         this.primaryButton = createSpatialButton({
+-            width: 0.15,
+-            height: 0.052,
++            width: 0.22,
++            height: 0.066,
+             label: "Continue",
+             plateColor: 0x0b2a52,
+             emissiveColor: 0x4edbff,
+             glowColor: 0x1aa8ff,
+             labelScale: 0.85,
+         });
+-        this.primaryButton.root.position.set(width * 0.14, -height * 0.34, 0.018);
++        this.primaryButton.root.position.set(width * 0.17, -height * 0.36, 0.018);
+         this.add(this.primaryButton.root);
+         this.secondaryButton = createSpatialButton({
+-            width: 0.15,
+-            height: 0.052,
++            width: 0.22,
++            height: 0.066,
+             label: "Skip",
+             plateColor: 0x0b2340,
+             emissiveColor: 0x82dfff,
+             glowColor: 0x0d92f2,
+             labelScale: 0.85,
+         });
+-        this.secondaryButton.root.position.set(-width * 0.02, -height * 0.34, 0.018);
++        this.secondaryButton.root.position.set(-width * 0.17, -height * 0.36, 0.018);
+         this.add(this.secondaryButton.root);
+         this.closeButton = createSpatialButton({
+-            width: 0.06,
+-            height: 0.052,
++            width: 0.075,
++            height: 0.066,
+             label: "×",
+             plateColor: 0x2a1020,
+             emissiveColor: 0xff80a5,
+@@ -101,12 +103,17 @@ export class SpatialSectionTutorialGuide extends THREE.Group {
+             return;
+         if (this.target) {
+             this.target.getWorldPosition(TMP_V0);
+-            this.desiredPosition.copy(TMP_V0).add(this.anchorOffset);
++            this.target.getWorldQuaternion(TMP_Q0);
++            this.desiredPosition.copy(TMP_V0).add(TMP_V2.copy(this.anchorOffset).applyQuaternion(TMP_Q0));
+             this.desiredLookAt.copy(TMP_V0);
+         }
+         this.position.lerp(this.desiredPosition, 1 - Math.exp(-8 * Math.max(0.001, dt)));
+         void camera;
+-        this.lookAt(this.desiredLookAt);
++        // The tether points at the subject; the readable face points at the viewer.
++        if (camera) {
++            camera.getWorldPosition(TMP_V2);
++            this.lookAt(TMP_V2);
++        }
+         this.updateTether();
+         this.primaryButton.updateWorldHit();
+         this.secondaryButton.updateWorldHit();
+diff --git a/site/src/XRAgentGuidancePresenter.js b/site/src/XRAgentGuidancePresenter.js
+index 7dc67c9..639abd5 100644
+--- a/site/src/XRAgentGuidancePresenter.js
++++ b/site/src/XRAgentGuidancePresenter.js
+@@ -1,11 +1,14 @@
+ import * as THREE from "three";
+ import { SpatialAutonomousAgentPanel } from "./SpatialAutonomousAgentPanel.js";
++const TMP_VIEW = new THREE.Vector3();
++const TMP_OFFSET = new THREE.Vector3();
++const TMP_ROTATION = new THREE.Quaternion();
+ export class XRAgentGuidancePresenter extends THREE.Group {
+     object3d = this;
+     panel;
+     anchor = null;
+     desiredPosition = new THREE.Vector3(0.45, 1.45, -0.9);
+-    anchorOffset = new THREE.Vector3(0.42, 0.05, 0);
++    anchorOffset = new THREE.Vector3(1.48, 0.12, 0.20);
+     constructor() {
+         super();
+         this.name = "XRAgentGuidancePresenter";
+@@ -20,12 +23,15 @@ export class XRAgentGuidancePresenter extends THREE.Group {
+     }
+     hide() { this.visible = false; }
+     update(dt, camera) {
+-        void camera;
+         if (this.anchor) {
+-            this.anchor.getWorldPosition(this.desiredPosition).add(this.anchorOffset);
++            this.anchor.getWorldQuaternion(TMP_ROTATION);
++            this.anchor.getWorldPosition(this.desiredPosition).add(TMP_OFFSET.copy(this.anchorOffset).applyQuaternion(TMP_ROTATION));
+         }
+         this.position.lerp(this.desiredPosition, 1 - Math.exp(-7 * Math.max(0.001, dt)));
+-        // Pass 69.17: guidance is stage/anchor locked and must not face the headset camera.
++        if (camera) {
++            camera.getWorldPosition(TMP_VIEW);
++            this.lookAt(TMP_VIEW);
++        }
+         this.panel.update();
+     }
+ }
+diff --git a/site/src/XRGuidanceRuntime.js b/site/src/XRGuidanceRuntime.js
+index c647b19..f5ae8ce 100644
+--- a/site/src/XRGuidanceRuntime.js
++++ b/site/src/XRGuidanceRuntime.js
+@@ -2,7 +2,7 @@
+ import * as THREE from 'three';
+ import { XRSectionTutorialManager } from './XRSectionTutorialManager.js';
+ import { XRAutonomousJamOSAgent } from './XRAutonomousJamOSAgent.js';
+-import { XRVoiceOutputTransport } from './xr/voice/XRVoiceOutputTransport.js';
++import { XRLocalVoiceOutputTransport } from './xr/voice/XRLocalVoiceOutputTransport.js';
+ import { XRTTSOrbSpatial } from './XRTTSOrbSpatial.js';
+ import { applyXRReadableMaterialTuning, resolveXRDeviceComfortProfile, tupleToVector3 } from './XRDeviceComfortProfile.js';
+ import { attachXRInteractionTarget, detachXRInteractionTarget } from './XRInteractionTargets.js';
+@@ -142,11 +142,11 @@ export class XRGuidanceRuntime extends THREE.Group {
+             onStep: (step) => this.speakGuidanceStep('tutorial', step),
+         });
+         this.agent = new XRAutonomousJamOSAgent();
+-        this.ttsTransport = options.ttsTransport ?? new XRVoiceOutputTransport({
++        this.ttsTransport = options.ttsTransport ?? new XRLocalVoiceOutputTransport({
+             scope: typeof window !== 'undefined' ? window : globalThis,
+             authorize: options.authorizeVoiceOutput,
+         });
+-        this.ttsOrb = new XRTTSOrbSpatial(this.ttsTransport);
++        this.ttsOrb = new XRTTSOrbSpatial(this.ttsTransport, options.getRightOrbPose);
+         this.tutorialManager.position.set(0, 0, 0);
+         this.agent.position.set(0, 0, 0);
+         this.ttsOrb.position.set(0.34, 1.42, -0.98);
+@@ -316,7 +316,18 @@ export class XRGuidanceRuntime extends THREE.Group {
+         this.syncVoiceControlPresentation();
+     }
+     setVoiceSnapshot(snapshot) {
++        const previous = this.voiceSnapshot?.output?.state;
+         this.voiceSnapshot = snapshot ?? null;
++        const current = this.voiceSnapshot?.output?.state;
++        if (previous !== current && current === 'failed') {
++            this.agent.presenter.panel.statusText.update('Audio error');
++            this.tutorialManager.guide.titleText.update('Audio unavailable');
++        }
++        if (previous === 'failed' && current !== 'failed') {
++            this.agent.presenter.panel.setState(this.agentActive ? 'active' : 'idle');
++            const step = this.tutorialManager.getCurrentStep?.();
++            if (step) this.tutorialManager.guide.titleText.update(step.title);
++        }
+         this.syncVoiceControlPresentation();
+     }
+     advanceTutorial() {
+@@ -385,6 +396,15 @@ export class XRGuidanceRuntime extends THREE.Group {
+         this.tutorialManager.update(dt, this.options.camera);
+         this.agent.update(dt, this.options.camera);
+         this.ttsOrb.update(dt, this.options.camera);
++        this.ttsOrb.getWorldPosition(V0);
++        this.options.camera.getWorldPosition(V1);
++        this.options.camera.getWorldDirection(V2);
++        this.options.camera.getWorldQuaternion(Q0);
++        if (!this.ttsOrb.visible) V0.copy(V1).addScaledVector(V2, 0.4);
++        this.ttsTransport.setSpatialPose?.(
++            V0.toArray(), V1.toArray(), V2.toArray(),
++            new THREE.Vector3(0, 1, 0).applyQuaternion(Q0).toArray(),
++        );
+         const dwell = this.agentDwell;
+         const microphone = this.voiceSnapshot?.microphone?.state;
+         const interrupted = this.voiceSnapshot?.visibilityState && this.voiceSnapshot.visibilityState !== 'visible';
+@@ -519,10 +539,8 @@ export class XRGuidanceRuntime extends THREE.Group {
+         const shouldShow = this.tutorialActive
+             || this.agentActive
+             || (this.accessibilityMode && this.voiceSnapshot?.output?.state === 'speaking');
+-        this.ttsOrb.visible = shouldShow;
+-        this.ttsOrb.position.copy(tupleToVector3(this.comfortProfile.guidance.ttsOrbOffset, V2));
++        this.ttsOrb.setRequestedVisible(shouldShow);
+         this.ttsOrb.scale.setScalar(this.comfortProfile.guidance.ttsOrbScale);
+-        this.ttsOrb.setAnchor(target ?? this.options.getRailAnchor?.() ?? null);
+     }
+     speakOnce(owner, key, text) {
+         if (!text || this.ttsMuted || this.lastSpeechKey === key)
+@@ -545,10 +563,9 @@ export class XRGuidanceRuntime extends THREE.Group {
+     speakGuidanceStep(owner, step) {
+         const revision = ++this.speechRevision;
+         const text = [step.title, step.body].filter(Boolean).join('. ');
+-        const snapshot = this.ttsTransport.getSnapshot();
+-        const silent = this.ttsMuted || !snapshot.hasSpeechSynthesis || !snapshot.hasUtteranceConstructor;
++        const silent = this.ttsMuted;
+         this.agentDwell = owner === 'agent'
+-            ? { ready: silent, remaining: silent ? Math.min(12, Math.max(3, text.length / 16)) : 1.2 }
++            ? { ready: false, remaining: 1.2 }
+             : null;
+         if (silent)
+             return;
+diff --git a/site/src/XRPanelsStorageRuntime.js b/site/src/XRPanelsStorageRuntime.js
+index d1bece4..5c64dcf 100644
+--- a/site/src/XRPanelsStorageRuntime.js
++++ b/site/src/XRPanelsStorageRuntime.js
+@@ -37,7 +37,9 @@ export class XRPanelsStorageRuntime extends THREE.Group {
+             maxLines: 1,
+         });
+         this.title.mesh.position.set(-0.56, 0.72, 0.05);
+-        this.agentTTSDeactivatePanel = new XRAgentTTSDeactivatePanelPresenter(this);
++        this.agentTTSDeactivatePanel = new XRAgentTTSDeactivatePanelPresenter(this, {
++            onToggleTTS: options.onToggleTTS,
++        });
+         this.modalInputShield = new THREE.Group();
+         this.modalInputShield.name = 'XRModalInputShield_REMOVED_PASS69_38_16';
+         this.modalInputShield.visible = false;
+diff --git a/site/src/XRTTSOrbSpatial.js b/site/src/XRTTSOrbSpatial.js
+index d354942..cbaefa2 100644
+--- a/site/src/XRTTSOrbSpatial.js
++++ b/site/src/XRTTSOrbSpatial.js
+@@ -5,17 +5,21 @@ export class XRTTSOrbSpatial extends THREE.Group {
+     object3d = this;
+     orb;
+     transport;
+-    anchor = null;
+-    desiredPosition = new THREE.Vector3(0.25, 1.35, -0.72);
+-    anchorOffset = new THREE.Vector3(0.16, 0.12, 0);
+-    constructor(transport) {
++    desiredPosition = new THREE.Vector3();
++    rightControllerOffset = new THREE.Vector3(0.04, 0.15, 0.03);
++    rightWristOffset = new THREE.Vector3(0.02, 0.14, 0.02);
++    offsetScratch = new THREE.Vector3();
++    poseKind = 'unavailable';
++    requestedVisible = false;
++    constructor(transport, getRightPose = () => null) {
+         super();
+         this.name = "XRTTSOrbSpatial";
+         this.transport = transport ?? new XRTTSTransportController();
++        this.getRightPose = getRightPose;
+         this.orb = new SpatialTTSOrb();
+         this.add(this.orb);
+     }
+-    setAnchor(anchor) { this.anchor = anchor; }
++    setRequestedVisible(value) { this.requestedVisible = value; }
+     async speak(owner, text) {
+         this.orb.setState("speaking");
+         const completed = await this.transport.speak({ owner, text });
+@@ -29,13 +33,25 @@ export class XRTTSOrbSpatial extends THREE.Group {
+     }
+     update(dt, camera) {
+         void camera;
+-        if (this.anchor) {
+-            this.anchor.getWorldPosition(this.desiredPosition).add(this.anchorOffset);
++        const pose = this.getRightPose();
++        this.poseKind = pose?.kind ?? 'unavailable';
++        this.visible = this.requestedVisible && !!pose;
++        if (!pose) {
++            this.lastPoseKind = 'unavailable';
++            return;
+         }
+-        this.position.lerp(this.desiredPosition, 1 - Math.exp(-7 * Math.max(0.001, dt)));
++        this.offsetScratch.copy(this.poseKind === 'wrist' ? this.rightWristOffset : this.rightControllerOffset)
++            .applyQuaternion(pose.quaternion);
++        this.desiredPosition.copy(pose.position).add(this.offsetScratch);
++        // New tracking ownership snaps to the live pose. Subsequent frames glide
++        // without ever visiting the scene origin or a stale rail anchor.
++        if (this.lastPoseKind !== this.poseKind) this.position.copy(this.desiredPosition);
++        else this.position.lerp(this.desiredPosition, 1 - Math.exp(-7 * Math.max(0.001, dt)));
++        this.lastPoseKind = this.poseKind;
+         const snap = this.transport.getSnapshot();
+         const state = snap.state === "speaking" ? "speaking" : snap.state === "muted" ? "muted" : "idle";
+         this.orb.setState(state);
+         this.orb.update(dt, null);
+     }
++    getReport() { return { poseKind: this.poseKind, requestedVisible: this.requestedVisible, visible: this.visible, worldPosition: this.position.toArray() }; }
+ }
+diff --git a/site/src/main.js b/site/src/main.js
+index 1775f18..cca19eb 100644
+--- a/site/src/main.js
++++ b/site/src/main.js
+@@ -12681,6 +12681,13 @@ function ensureXRPanelsStorageRuntime() {
+         scene: xrScene,
+         camera: xrReferenceCamera,
+         getRailAnchor: () => getXRFrontStageAnchor('XROverlayPanelSlot'),
++        onToggleTTS: () => {
++            const nextMuted = !xrVoiceSessionCoordinator?.outputTransport?.muted;
++            xrAgentUiState.muted = nextMuted;
++            ensureXRVoiceSessionCoordinator().setMuted(nextMuted);
++            xrGuidanceRuntime?.setTTSMuted(nextMuted);
++            pass69123WakeXRPresenters(['guidance-presenter', 'panels-storage-presenter'], 'guidance-state', 'xr-authored-agent-tts-toggle');
++        },
+         onCloseOverlay: () => { try {
+             resetXRImmersiveOverlayState();
+         }
+@@ -12984,6 +12991,23 @@ function ensureXRGuidanceRuntime() {
+         authorizeVoiceOutput: (request) => voiceSession.authorizeOutput(request),
+         getRailAnchor: getXRGuidanceRailAnchor,
+         getAboutAnchor: getXRGuidanceAboutAnchor,
++        getRightOrbPose: () => {
++            const lane = xrAdapter?.input?.sourceRegistry?.getLane?.('right');
++            if (lane?.ownerKind === 'hand') {
++                const hand = xrAdapter?.immersiveHandRuntime?.getHandStates?.()
++                    .find((state) => state.handedness === 'right');
++                const wrist = hand?.joints?.get?.('wrist');
++                if (hand?.phase === 'tracked' && wrist?.valid)
++                    return { kind: 'wrist', position: hand.wristPosition, quaternion: hand.wristQuaternion };
++                return null;
++            }
++            const controller = xrAdapter?.input?.getControllerStates?.()
++                .find((state) => state.handedness === 'right' && state.sourcePresent === true
++                    && state.gripPosePhase === 'tracked');
++            return controller
++                ? { kind: 'controller', position: controller.gripPosePosition, quaternion: controller.gripPoseQuaternion }
++                : null;
++        },
+         getActiveCardLabel: getXRGuidanceActiveCardLabel,
+         getActiveCardDescription: getXRGuidanceActiveCardDescription,
+         getGuidanceCards: () => getActiveImmersiveRailPresenter()?.getItems?.() ?? [],
+@@ -39025,7 +39049,7 @@ function applyExplicitExperienceMode(mode, reason, detail = null) {
+     }
+     reconcileExperienceMode();
+     if (isImmersiveXRMode()) {
+-        pass69123WakeXRPresenters(['guidance-presenter', 'ownership-readmodel-presenter'], 'guidance-state', 'experience-mode:' + m);
++        pass69123WakeXRPresenters(['guidance-presenter', 'panels-storage-presenter', 'ownership-readmodel-presenter'], 'guidance-state', 'experience-mode:' + m);
+         pass69123ReconcilePresenterActivities('guidance-state', 'experience-mode:' + m);
+     }
+ }
+@@ -50192,7 +50216,9 @@ function tickXR(dt, now, xrInput) {
+             const environmentalState = sharedXRExperienceModeSessionAuthority.getState();
+             const environmentPanelPresented = immersive && environmentalState.kind === 'presented';
+             const environmentPanelOwnsOverlay = environmentPanelPresented && xrImmersiveOverlayKind === 'experience-mode';
+-            const storagePanelOpen = immersive && isXRPanelsStorageOverlayOpenForActiveOwner(xrImmersiveOverlayKind);
++            const agentControlsOpen = immersive && xrImmersiveOverlayKind === 'none'
++                && isExplicitAutonomousEnvironmentRuntimeActive();
++            const storagePanelOpen = immersive && (isXRPanelsStorageOverlayOpenForActiveOwner(xrImmersiveOverlayKind) || agentControlsOpen);
+             const runtime = xrPanelsStorageRuntime;
+             if (environmentPanelPresented) {
+                 xrEnvironmentalModePanel?.update(dt);
+@@ -50217,7 +50243,8 @@ function tickXR(dt, now, xrInput) {
+             if (panelsStorageRun === 'wake-event') {
+                 runtime.setPresentationMode(xrModeGate.getMode() === 'xr-ar' ? 'ar' : 'vr');
+                 runtime.setRoute(String(route || 'home'));
+-                runtime.setOverlayKind(isXRStoredPanelOverlayKind(xrImmersiveOverlayKind) ? xrImmersiveOverlayKind : 'none');
++                runtime.setOverlayKind(agentControlsOpen ? 'agent-tts-deactivate'
++                    : isXRStoredPanelOverlayKind(xrImmersiveOverlayKind) ? xrImmersiveOverlayKind : 'none');
+                 // PASS69.268: presenter wake can animate/read state only; environmental
+                 // panel creation and visibility remain exclusive to the lifecycle authority.
+             }
+diff --git a/site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js b/site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js
+index 040ecd6..3c3e19c 100644
+--- a/site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js
++++ b/site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js
+@@ -27,7 +27,8 @@ export class XRAgentTTSDeactivatePanelPresenter {
+     committedVisible = false;
+     visibilityRevision = 0;
+     lastResolveState = 'not-loaded';
+-    constructor(parent) {
++    constructor(parent, options = {}) {
++        this.options = options;
+         this.root.name = 'XRAgentTTSDeactivatePanelStageAnchor';
+         this.root.visible = false;
+         this.root.userData.jamosXRVisualOwner = 'XRAgentTTSDeactivatePanelPresenter';
+@@ -124,7 +125,7 @@ export class XRAgentTTSDeactivatePanelPresenter {
+         if (!this.instance || this.hitTargets.length)
+             return;
+         const rows = [
+-            { id: 'agent-tts-on', names: ['AgentTTSOn_Group'], activate: () => { } },
++            { id: 'agent-tts-on', names: ['AgentTTSOn_Group'], activate: () => this.options.onToggleTTS?.() },
+             { id: 'deactivate', names: ['Deactivate_Group'], activate: () => {
+                     try {
+                         window.dispatchEvent(new CustomEvent('jamos:agent-tts-deactivate', { detail: { source: 'XRAgentTTSDeactivatePanelPresenter', xrNativeMeshPanel: true } }));
+diff --git a/site/src/xr/voice/XRLocalSpeechWorker.js b/site/src/xr/voice/XRLocalSpeechWorker.js
+new file mode 100644
+index 0000000..9f81d2a
+--- /dev/null
++++ b/site/src/xr/voice/XRLocalSpeechWorker.js
+@@ -0,0 +1,32 @@
++// First use downloads the quantized model; inference runs off the XR render thread.
++let modelPromise = null;
++let queue = Promise.resolve();
++let latestId = 0;
++
++async function model() {
++    modelPromise ??= import('./vendor/kokoro.web.js').then(async ({ KokoroTTS, env }) => {
++        env.wasmPaths = new URL('./vendor/', import.meta.url).href;
++        return KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
++            dtype: 'q8', device: 'wasm',
++        });
++    }).catch((error) => { modelPromise = null; throw error; });
++    return modelPromise;
++}
++
++self.onmessage = ({ data }) => {
++    if (data.cancel) { latestId = 0; return; }
++    latestId = data.id;
++    queue = queue.catch(() => undefined).then(async () => {
++        if (data.id !== latestId) return;
++        try {
++            const rendered = await (await model()).generate(data.text, {
++                voice: 'af_heart', speed: Math.max(0.8, Math.min(1.2, Number(data.rate) || 1)),
++            });
++            const bytes = await rendered.toBlob().arrayBuffer();
++            if (data.id === latestId) self.postMessage({ id: data.id, bytes }, [bytes]);
++        }
++        catch (error) {
++            self.postMessage({ id: data.id, error: String(error?.message ?? error) });
++        }
++    });
++};
+diff --git a/site/src/xr/voice/XRLocalVoiceOutputTransport.js b/site/src/xr/voice/XRLocalVoiceOutputTransport.js
+new file mode 100644
+index 0000000..307a17b
+--- /dev/null
++++ b/site/src/xr/voice/XRLocalVoiceOutputTransport.js
+@@ -0,0 +1,199 @@
++const NOOP = () => undefined;
++
++export class XRLocalVoiceOutputTransport {
++    authority = 'xr-native-voice-output';
++    state = 'idle';
++    owner = null;
++    activeText = '';
++    muted = false;
++    serial = 0;
++    active = null;
++    source = null;
++    context = null;
++    worker = null;
++    pending = new Map();
++    lastError = null;
++    lastStartAt = null;
++    lastEndAt = null;
++
++    constructor(options = {}) {
++        this.scope = options.scope ?? globalThis;
++        this.authorize = options.authorize ?? (() => true);
++        this.onStateChange = options.onStateChange ?? NOOP;
++        this.render = options.render ?? ((request) => this.renderLocal(request));
++        this.contextFactory = options.contextFactory ?? (() => {
++            const Constructor = this.scope.AudioContext ?? this.scope.webkitAudioContext;
++            return new Constructor({ latencyHint: 'interactive' });
++        });
++        this.workerFactory = options.workerFactory ?? (() => new this.scope.Worker(
++            new URL('./XRLocalSpeechWorker.js', import.meta.url), { type: 'module' }));
++    }
++
++    setState(state) {
++        this.state = state;
++        try { this.onStateChange(this.getSnapshot()); } catch { /* visual listeners are isolated */ }
++    }
++
++    getContext() {
++        if (this.context) return this.context;
++        const context = this.contextFactory();
++        this.panner = context.createPanner();
++        this.panner.panningModel = 'HRTF';
++        this.panner.distanceModel = 'inverse';
++        this.panner.refDistance = 0.45;
++        this.panner.maxDistance = 5;
++        this.gain = context.createGain();
++        this.panner.connect(this.gain);
++        this.gain.connect(context.destination);
++        this.context = context;
++        return context;
++    }
++
++    setSpatialPose(emitter, listener, forward, up) {
++        this.pose = { emitter, listener, forward, up };
++        if (!this.context) return;
++        const time = this.context.currentTime;
++        const set = (node, axes, values) => axes.forEach((axis, index) =>
++            node[axis]?.setValueAtTime(values[index], time));
++        set(this.panner, ['positionX', 'positionY', 'positionZ'], emitter);
++        set(this.context.listener, ['positionX', 'positionY', 'positionZ'], listener);
++        set(this.context.listener, ['forwardX', 'forwardY', 'forwardZ'], forward);
++        set(this.context.listener, ['upX', 'upY', 'upZ'], up);
++    }
++
++    renderLocal(request) {
++        const worker = this.worker ?? this.workerFactory();
++        this.worker = worker;
++        worker.onmessage = ({ data }) => {
++            const pending = this.pending.get(data.id);
++            if (!pending) return;
++            this.pending.delete(data.id);
++            (data.error ? pending.reject : pending.resolve)(data.error ?? data.bytes);
++        };
++        worker.onerror = (event) => {
++            this.pending.forEach(({ reject }) => reject(new Error(event.message ?? 'speech-worker-failed')));
++            this.pending.clear();
++            worker.terminate();
++            this.worker = null;
++        };
++        return new Promise((resolve, reject) => {
++            this.pending.set(request.serial, { resolve, reject });
++            worker.postMessage({ id: request.serial, text: request.text, rate: request.rate });
++        });
++    }
++
++    speak(request = {}) {
++        const text = String(request.text ?? '').trim();
++        if (!text || !this.authorize(request)) return Promise.resolve(false);
++        this.stop('superseded');
++        this.owner = String(request.owner ?? 'xr');
++        this.activeText = text;
++        this.lastError = null;
++        if (this.muted) return Promise.resolve(false);
++        const serial = ++this.serial;
++        const active = { resolve: NOOP, settled: false };
++        const completion = new Promise((resolve) => {
++            active.resolve = (result) => {
++                if (active.settled) return;
++                active.settled = true;
++                resolve(result);
++            };
++        });
++        this.active = active;
++        this.setState('starting');
++        void (async () => { try {
++            const context = this.getContext();
++            const pose = this.pose ?? { emitter: [0, 0, -0.4], listener: [0, 0, 0],
++                forward: [0, 0, -1], up: [0, 1, 0] };
++            this.setSpatialPose(pose.emitter, pose.listener, pose.forward, pose.up);
++            // Resume during the activation gesture before the worker loads the model.
++            const [rendered] = await Promise.all([
++                this.render({ serial, text, rate: request.rate ?? 1 }), context.resume(),
++            ]);
++            if (serial !== this.serial) return;
++            const bytes = rendered instanceof ArrayBuffer ? rendered : await rendered.arrayBuffer();
++            const buffer = await context.decodeAudioData(bytes.slice(0));
++            if (serial !== this.serial) return;
++            const source = context.createBufferSource();
++            source.buffer = buffer;
++            source.connect(this.panner);
++            this.gain.gain.value = Math.max(0, Math.min(1, Number(request.volume ?? 1)));
++            source.onended = () => {
++                source.disconnect();
++                if (this.active !== active) return;
++                this.source = null;
++                this.active = null;
++                this.lastEndAt = Date.now();
++                this.setState('idle');
++                active.resolve(true);
++            };
++            this.source = source;
++            source.start();
++            this.lastStartAt = Date.now();
++            this.setState('speaking');
++        }
++        catch (error) {
++            if (serial === this.serial) {
++                this.active = null;
++                this.lastError = String(error?.message ?? error);
++                this.lastEndAt = Date.now();
++                this.setState('failed');
++                active.resolve(false);
++            }
++        } })();
++        return completion;
++    }
++
++    pause() {
++        if (this.state !== 'speaking') return false;
++        void this.context.suspend().then(() => this.setState('paused')).catch(NOOP);
++        return true;
++    }
++
++    resume() {
++        if (this.state !== 'paused') return false;
++        void this.context.resume().then(() => this.setState('speaking')).catch(NOOP);
++        return true;
++    }
++
++    stop(reason = 'stop') {
++        ++this.serial;
++        const active = this.active;
++        this.active = null;
++        const source = this.source;
++        this.source = null;
++        this.worker?.postMessage({ cancel: true });
++        this.pending.forEach(({ reject }) => reject(new Error('speech-cancelled')));
++        this.pending.clear();
++        try { source?.stop(); } catch { /* ended sources are harmless */ }
++        source?.disconnect();
++        active?.resolve(false);
++        this.lastStopReason = String(reason);
++        this.setState(this.muted ? 'muted' : 'idle');
++        return Boolean(active);
++    }
++
++    setMuted(value) {
++        if (this.muted === Boolean(value)) return;
++        this.muted = Boolean(value);
++        this.stop('mute-changed');
++    }
++
++    getSnapshot() {
++        return Object.freeze({ authority: this.authority, state: this.state, owner: this.owner,
++            text: this.activeText, muted: this.muted, engine: 'quest-local-kokoro-wasm',
++            contextState: this.context?.state ?? 'uninitialized',
++            lastStopReason: this.lastStopReason ?? null, lastError: this.lastError,
++            lastStartAt: this.lastStartAt, lastEndAt: this.lastEndAt });
++    }
++
++    dispose() {
++        this.stop('dispose');
++        this.worker?.terminate();
++        this.worker = null;
++        this.pending.clear();
++        void this.context?.close().catch(NOOP);
++        this.context = null;
++        this.onStateChange = NOOP;
++    }
++}
+diff --git a/site/src/xr/voice/XRVoiceOutputTransport.js b/site/src/xr/voice/XRVoiceOutputTransport.js
+index 2620c42..66d5ee5 100644
+--- a/site/src/xr/voice/XRVoiceOutputTransport.js
++++ b/site/src/xr/voice/XRVoiceOutputTransport.js
+@@ -18,6 +18,8 @@ export class XRVoiceOutputTransport {
+     active = null;
+     requestSerial = 0;
+     lastError = null;
++    lastStartAt = null;
++    lastEndAt = null;
+ 
+     constructor(options = {}) {
+         this.scope = resolveScope(options.scope);
+@@ -43,7 +45,8 @@ export class XRVoiceOutputTransport {
+         this.lastError = null;
+ 
+         if (this.muted || !this.synth || !this.UtteranceCtor) {
+-            this.setState(this.muted ? 'muted' : 'idle');
++            this.lastError = this.muted ? null : 'speech-engine-unavailable';
++            this.setState(this.muted ? 'muted' : 'failed');
+             return Promise.resolve(false);
+         }
+ 
+@@ -85,14 +88,17 @@ export class XRVoiceOutputTransport {
+                 record.settled = true;
+                 if (this.active === record)
+                     this.active = null;
++                this.lastEndAt = Date.now();
+                 if (serial === this.requestSerial)
+-                    this.setState(this.muted ? 'muted' : 'idle');
++                    this.setState(this.muted ? 'muted' : completed ? 'idle' : 'failed');
+                 resolve(completed);
+             };
+             utterance.onend = () => settle(true);
+             utterance.onstart = () => {
+-                if (this.active === record && serial === this.requestSerial)
++                if (this.active === record && serial === this.requestSerial) {
++                    this.lastStartAt = Date.now();
+                     this.setState('speaking');
++                }
+             };
+             utterance.onerror = (event) => {
+                 if (this.active === record)
+@@ -100,7 +106,7 @@ export class XRVoiceOutputTransport {
+                 settle(false);
+             };
+             this.active = record;
+-            this.setState('speaking');
++            this.setState('starting');
+             try {
+                 // cancel() does not clear the user-agent's paused flag.
+                 // A browser speech pause must not strand a new XR request.
+@@ -188,6 +194,8 @@ export class XRVoiceOutputTransport {
+             hasUtteranceConstructor: !!this.UtteranceCtor,
+             lastStopReason: this.lastStopReason ?? null,
+             lastError: this.lastError,
++            lastStartAt: this.lastStartAt,
++            lastEndAt: this.lastEndAt,
+         });
+     }
+ 
+diff --git a/site/src/xr/voice/XRVoiceSessionCoordinator.js b/site/src/xr/voice/XRVoiceSessionCoordinator.js
+index 64d3a47..82ce3c4 100644
+--- a/site/src/xr/voice/XRVoiceSessionCoordinator.js
++++ b/site/src/xr/voice/XRVoiceSessionCoordinator.js
+@@ -6,7 +6,7 @@
+ 
+ import { SpatialCardRailVoiceInput } from '../spatial-keyboard/SpatialCardRailVoiceInput.js';
+ import { XRVoiceCommandRouter } from './XRVoiceCommandRouter.js';
+-import { XRVoiceOutputTransport } from './XRVoiceOutputTransport.js';
++import { XRLocalVoiceOutputTransport } from './XRLocalVoiceOutputTransport.js';
+ 
+ const XR_MODE = Object.freeze({
+     TUTORIAL: 'tutorial',
+@@ -56,7 +56,7 @@ export class XRVoiceSessionCoordinator {
+         this.onCommand = options.onCommand ?? (() => undefined);
+         this.onStateChange = options.onStateChange ?? (() => undefined);
+         this.onError = options.onError ?? (() => undefined);
+-        this.outputTransport = options.outputTransport ?? new XRVoiceOutputTransport({
++        this.outputTransport = options.outputTransport ?? new XRLocalVoiceOutputTransport({
+             scope: this.scope,
+             authorize: (request) => this.authorizeOutput(request),
+             onStateChange: () => this.publishSnapshot('tts-state'),
+@@ -269,7 +269,7 @@ export class XRVoiceSessionCoordinator {
+         const key = title + '|' + body;
+         this.lastAccessibilityFocus = Object.freeze({ label: title, text: body, key });
+         if (!force && ['tutorial', 'agent', 'autonomous'].includes(this.outputTransport.owner)
+-            && ['speaking', 'paused'].includes(this.outputTransport.state))
++            && ['starting', 'speaking', 'paused'].includes(this.outputTransport.state))
+             return false;
+         if (!force && key === this.lastAccessibilityFocusKey)
+             return false;
+diff --git a/tests/xr-guidance-voice.test.mjs b/tests/xr-guidance-voice.test.mjs
+index d510cdb..26b6d82 100644
+--- a/tests/xr-guidance-voice.test.mjs
++++ b/tests/xr-guidance-voice.test.mjs
+@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
+ import { readFileSync } from 'node:fs';
+ import vm from 'node:vm';
+ import { XRVoiceSessionCoordinator } from '../site/src/xr/voice/XRVoiceSessionCoordinator.js';
++import { XRLocalVoiceOutputTransport } from '../site/src/xr/voice/XRLocalVoiceOutputTransport.js';
+ 
+ function loadClass(file, name, extras = {}) {
+     const source = readFileSync(new URL('../site/src/' + file, import.meta.url), 'utf8')
+@@ -43,7 +44,7 @@ test('autonomous progression waits for narration; stale completion cannot advanc
+     Object.assign(runtime, {
+         options: { onFocusCard: index => focused.push(index) },
+         speechRevision: 0, agentActive: true, ttsMuted: false,
+-        ttsTransport: { getSnapshot: () => ({ hasSpeechSynthesis: true, hasUtteranceConstructor: true }) },
++        ttsTransport: { getSnapshot: () => ({ engine: 'quest-local-kokoro-wasm' }) },
+         ttsOrb: { speak: () => new Promise(resolve => pending.push(resolve)) },
+     });
+     runtime.presentAgentStep({ title: 'First', body: 'First description', cardIndex: 0 });
+@@ -62,33 +63,40 @@ test('autonomous progression waits for narration; stale completion cannot advanc
+     assert.equal(runtime.agentDwell.ready, false, 'cancel is not tour completion');
+     runtime.ttsMuted = true;
+     runtime.presentAgentStep({ title: 'Silent', body: 'Read this visually' });
+-    assert.equal(runtime.agentDwell.ready, true);
+-    assert(runtime.agentDwell.remaining >= 3);
++    assert.equal(runtime.agentDwell.ready, false, 'unavailable narration keeps manual progression available without silently advancing');
+ });
+ 
+ test('XR tutorial, autonomous and independent accessibility retain distinct speech permissions', async () => {
+-    const utterances = [];
++    const requests = [];
++    const param = { setValueAtTime() {} };
++    const position = { positionX: param, positionY: param, positionZ: param };
++    const outputTransport = new XRLocalVoiceOutputTransport({
++        render: request => { requests.push(request); return new Promise(() => undefined); },
++        contextFactory: () => ({ state: 'running', currentTime: 0, listener: { ...position,
++            forwardX: param, forwardY: param, forwardZ: param, upX: param, upY: param, upZ: param },
++            destination: {}, createPanner: () => ({ ...position, connect() {} }),
++            createGain: () => ({ gain: { value: 1 }, connect() {} }), resume: () => Promise.resolve(),
++            close: () => Promise.resolve() }),
++    });
+     const coordinator = new XRVoiceSessionCoordinator({ scope: {
+         navigator: { language: 'en-US' },
+-        SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
+-        speechSynthesis: { cancel() {}, speak: utterance => utterances.push(utterance) },
+-    } });
++    }, outputTransport });
+     coordinator.beginSession({ kind: 'ar', environmentMode: 'tutorial' });
+     const tutorial = coordinator.speak('tutorial', 'Tutorial');
+     coordinator.setAccessibilityMode(false);
+     coordinator.setVoiceAssistanceEnabled(false);
+-    assert.equal(coordinator.outputTransport.state, 'speaking');
++    assert.equal(coordinator.outputTransport.state, 'starting');
+     assert.equal(await coordinator.speak('agent', 'Unauthorized'), false);
+     coordinator.setEnvironmentMode('automated');
+     assert.equal(await tutorial, false);
+     const agent = coordinator.speak('agent', 'Agent');
+-    assert.equal(utterances.at(-1).text, 'Agent');
++    assert.equal(requests.at(-1).text, 'Agent');
+     coordinator.setAccessibilityMode(true);
+     coordinator.setVoiceAssistanceEnabled(true);
+     const accessibility = coordinator.speak('accessibility', 'Focused card');
+     assert.equal(await agent, false);
+     coordinator.setEnvironmentMode('off');
+-    assert.equal(coordinator.outputTransport.state, 'speaking', 'environment Off preserves independent accessibility speech');
++    assert.equal(coordinator.outputTransport.state, 'starting', 'environment Off preserves independent accessibility speech request');
+     coordinator.handleVisibilityState('hidden');
+     assert.equal(await accessibility, false);
+     assert.equal(await coordinator.speak('accessibility', 'Hidden'), false);
+diff --git a/tests/xr-local-voice-output.test.mjs b/tests/xr-local-voice-output.test.mjs
+new file mode 100644
+index 0000000..49a9d44
+--- /dev/null
++++ b/tests/xr-local-voice-output.test.mjs
+@@ -0,0 +1,57 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { XRLocalVoiceOutputTransport } from '../site/src/xr/voice/XRLocalVoiceOutputTransport.js';
++
++function audioHarness() {
++    const sources = [];
++    const param = { setValueAtTime() {} };
++    const axes = { positionX: param, positionY: param, positionZ: param };
++    const context = {
++        state: 'running', currentTime: 0, destination: {},
++        listener: { ...axes, forwardX: param, forwardY: param, forwardZ: param,
++            upX: param, upY: param, upZ: param },
++        createPanner: () => ({ ...axes, connect() {} }),
++        createGain: () => ({ gain: { value: 1 }, connect() {} }),
++        createBufferSource: () => {
++            const source = { connect() {}, disconnect() {}, start() { sources.push(source); },
++                stop() { source.onended?.(); } };
++            return source;
++        },
++        decodeAudioData: async () => ({ duration: 1 }),
++        resume: async () => undefined, suspend: async () => undefined,
++        close: async () => undefined,
++    };
++    return { context, sources };
++}
++
++test('local XR speech starts after decoded audio and completes on actual playback end', async () => {
++    const { context, sources } = audioHarness();
++    const requests = [];
++    const transport = new XRLocalVoiceOutputTransport({ contextFactory: () => context,
++        render: async request => { requests.push(request); return new ArrayBuffer(4); } });
++    const done = transport.speak({ owner: 'tutorial', text: 'Hello XR' });
++    assert.equal(transport.state, 'starting');
++    await new Promise(resolve => setImmediate(resolve));
++    assert.equal(requests[0].text, 'Hello XR');
++    assert.equal(sources.length, 1);
++    assert.equal(transport.state, 'speaking');
++    sources[0].onended();
++    assert.equal(await done, true);
++    assert.equal(transport.state, 'idle');
++    transport.dispose();
++});
++
++test('cancel settles pending inference without allowing stale audio to start', async () => {
++    const { context, sources } = audioHarness();
++    let finish;
++    const transport = new XRLocalVoiceOutputTransport({ contextFactory: () => context,
++        render: () => new Promise(resolve => { finish = resolve; }) });
++    const done = transport.speak({ owner: 'agent', text: 'Old guidance' });
++    transport.stop('xr-session-ended');
++    assert.equal(await done, false);
++    finish(new ArrayBuffer(4));
++    await new Promise(resolve => setImmediate(resolve));
++    assert.equal(sources.length, 0);
++    assert.equal(transport.state, 'idle');
++    transport.dispose();
++});
+diff --git a/tests/xr-voice-output-transport.test.mjs b/tests/xr-voice-output-transport.test.mjs
+index bd80fd5..fd3d0e1 100644
+--- a/tests/xr-voice-output-transport.test.mjs
++++ b/tests/xr-voice-output-transport.test.mjs
+@@ -43,9 +43,12 @@ test('XR output marks utterances for isolation from web speech hooks', async ()
+ 
+     const completion = transport.speak({ owner: 'tutorial', text: 'XR tutorial' });
+     assert.equal(harness.calls.length, 1);
++    assert.equal(transport.getSnapshot().state, 'starting');
+     assert.equal(harness.calls[0].__jamosSpeechAuthority, 'xr-native-voice-output');
+     assert.equal(transport.getSnapshot().authority, 'xr-native-voice-output');
+ 
++    harness.calls[0].onstart();
++    assert.equal(transport.getSnapshot().state, 'speaking');
+     harness.calls[0].finish();
+     assert.equal(await completion, true);
+     assert.equal(transport.getSnapshot().state, 'idle');
+@@ -59,9 +62,29 @@ test('XR output cancels the active utterance at the immersive boundary', async (
+     });
+ 
+     const completion = transport.speak({ owner: 'accessibility', text: 'Current card' });
+-    assert.equal(transport.getSnapshot().state, 'speaking');
++    assert.equal(transport.getSnapshot().state, 'starting');
+     transport.stop('xr-session-ended');
+     assert.equal(await completion, false);
+     assert.equal(transport.getSnapshot().state, 'idle');
+     assert.equal(transport.getSnapshot().lastStopReason, 'xr-session-ended');
+ });
++
++test('XR output reports unavailable speech and actual start separately', async () => {
++    const unavailable = new XRVoiceOutputTransport({ scope: {}, authorize: () => true });
++    assert.equal(await unavailable.speak({ owner: 'tutorial', text: 'Unavailable' }), false);
++    assert.equal(unavailable.getSnapshot().state, 'failed');
++    assert.equal(unavailable.getSnapshot().lastError, 'speech-engine-unavailable');
++
++    const harness = makeHarness();
++    const transport = new XRVoiceOutputTransport({
++        scope: { speechSynthesis: harness.synth, SpeechSynthesisUtterance: FakeUtterance },
++        authorize: () => true,
++    });
++    const completion = transport.speak({ owner: 'agent', text: 'Audible only after start' });
++    assert.equal(transport.getSnapshot().lastStartAt, null);
++    harness.calls[0].onstart();
++    assert.equal(transport.getSnapshot().state, 'speaking');
++    assert.equal(typeof transport.getSnapshot().lastStartAt, 'number');
++    harness.calls[0].finish();
++    assert.equal(await completion, true);
++});

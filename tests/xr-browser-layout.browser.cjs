@@ -54,9 +54,13 @@ const path = require('node:path');
                 const order=[nodes.title,nodes.hello,nodes.logo,nodes.controls,nodes.stage].map(node => {
                     const r=node.getBoundingClientRect();return {top:r.top,bottom:r.bottom};
                 });
-                return {valid:layout.validateXRBrowserWelcome(plan,nodes),order,scroll:plan.scroll};
+                nodes.root.classList.add('bios-active');
+                const biosValid=layout.validateXRBrowserWelcome(plan,nodes);
+                nodes.root.classList.remove('bios-active');
+                return {valid:layout.validateXRBrowserWelcome(plan,nodes),biosValid,order,scroll:plan.scroll};
             },size);
             assert.equal(result.valid,'valid');
+            assert.equal(result.biosValid,'valid','BIOS intentionally hides the welcome bands');
             result.order.slice(1).forEach((r,i) => assert.ok(r.top >= result.order[i].bottom - 1, JSON.stringify({size,result})));
             await page.locator('.boot-btn').click();
             assert.equal(await page.evaluate(() => document.activeElement.className),'boot-btn');

@@ -37,7 +37,8 @@ export function validateXRBrowserWelcome(plan, nodes = null) {
         : bands.some(band => !Number.isFinite(band.top) || !(band.height > 0))
             ? 'xr-browser-welcome-invalid-geometry'
             : nodes && [nodes.hello, nodes.logo, nodes.controls, nodes.stage].some((node, i) =>
-                Math.abs(node.offsetTop - (bands[i + 1].top - plan.bounds.top)) > 2)
+                getComputedStyle(node).display !== 'none'
+                && Math.abs(node.offsetTop - (bands[i + 1].top - plan.bounds.top)) > 2)
                 ? 'xr-browser-welcome-position-overwritten' : 'valid';
 }
 // #endregion
@@ -173,7 +174,7 @@ export function commitXRBrowserShell({ active, snapshot, reason }) {
     const title = document.querySelector('.title');
     const badge = get('badge-gif');
     const badgeWidth = badge?.offsetWidth || 132;
-    const titleBottom = titleTop + height(title);
+    const titleBottom = titleTop + (title?.offsetHeight || 24);
     const orb = window.__JAMOS_TTS_ORB__;
     const orbHeight = orb?.object3d?.visible === true || orb?.visible === true ? 72 : 0;
     const badgeTop = titleBottom + gap + orbHeight - badgeWidth * (100 / 250);

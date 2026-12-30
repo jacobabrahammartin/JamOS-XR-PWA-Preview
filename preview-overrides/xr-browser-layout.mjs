@@ -13,21 +13,37 @@ export function resolveXRBrowserBounds(snapshot, visual = null) {
 export function resolveXRBrowserWelcome(bounds, { titleHeight = 28, controlsHeight = 120, artworkAspect = 17.7 } = {}) {
     const inset = clamp(bounds.width * .02, 12, 24);
     const width = Math.min(1100, Math.max(1, bounds.width - inset * 2));
-    const gap = clamp(bounds.height * .018, 10, 20);
+    const preferredGap = clamp(bounds.height * .018, 10, 20);
     const helloWidth = Math.min(960, width);
-    const helloHeight = Math.max(32, Math.min(bounds.height * .14, helloWidth / artworkAspect + 16));
-    const logoHeight = clamp(bounds.height * .13, 48, 112);
+    const preferredHelloHeight = Math.max(32, Math.min(bounds.height * .14, helloWidth / artworkAspect + 16));
+    const preferredLogoHeight = clamp(bounds.height * .13, 48, 112);
     const logoWidth = Math.min(width * .68, 580);
     const title = { top: bounds.top + inset, height: Math.max(24, titleHeight) };
-    const hello = { top: title.top + title.height + gap, width: helloWidth, height: helloHeight };
+    const minimumGap = 6;
+    const minimumStageHeight = 48;
+    const titleBottom = title.top + title.height;
+    const contentStart = titleBottom + preferredGap;
+    const available = Math.max(1, bounds.bottom - inset - contentStart);
+    const safeControlsHeight = Math.max(72, finite(controlsHeight, 120));
+    const visualHeight = preferredHelloHeight + preferredLogoHeight;
+    const gapBudget = minimumGap * 3;
+    const minimumVisualHeight = Math.max(1, available - safeControlsHeight - minimumStageHeight - gapBudget);
+    const visualScale = clamp(minimumVisualHeight / visualHeight, .42, 1);
+    const gap = available >= visualHeight + safeControlsHeight + minimumStageHeight + preferredGap * 3
+        ? preferredGap
+        : minimumGap;
+    const helloHeight = preferredHelloHeight * visualScale;
+    const logoHeight = preferredLogoHeight * visualScale;
+    const remainingForControlsAndStage = Math.max(1, bounds.bottom - inset - (contentStart + helloHeight + gap + logoHeight + gap));
+    const controlsHeightResolved = Math.min(safeControlsHeight,
+        Math.max(64, remainingForControlsAndStage - minimumStageHeight - gap));
+    const hello = { top: contentStart, width: helloWidth, height: helloHeight };
     const logo = { top: hello.top + hello.height + gap, width: logoWidth, height: logoHeight };
-    const controls = { top: logo.top + logo.height + gap, width: Math.min(width, 340), height: controlsHeight };
+    const controls = { top: logo.top + logo.height + gap, width: Math.min(width, 340), height: controlsHeightResolved };
     const stageTop = controls.top + controls.height + gap;
-    // Tiny panels scroll essential UI rather than shrink hit targets or overlap.
-    const stage = { top: stageTop, width, height: Math.max(96, bounds.bottom - inset - stageTop) };
+    const stage = { top: stageTop, width, height: Math.max(1, bounds.bottom - inset - stageTop) };
     return Object.freeze({ bounds, width, inset, gap, title, hello, logo, controls, stage,
-        contentBottom: stage.top + stage.height + inset,
-        scroll: stage.top + stage.height + inset > bounds.bottom + 1 });
+        contentBottom: stage.top + stage.height + inset, visualScale, scroll: false });
 }
 
 export function validateXRBrowserWelcome(plan, nodes = null) {
@@ -67,7 +83,7 @@ html[data-jamos-xr-layout="active"] .title[data-jamos-welcome-header] {
   font-size: clamp(14px,1.7vw,20px); line-height: 1.35;
 }
 .boot-login-ui[data-welcome-xr="active"] {
-  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  overflow: hidden; overscroll-behavior: none;
 }
 .boot-login-ui[data-welcome-xr="active"] > :is(.boot-hello-wrap,.boot-jamos-wrap,.boot-controls-wrap,.boot-stage-wrap) {
   position: absolute; margin: 0; flex: none;
@@ -91,8 +107,10 @@ export function commitXRBrowserWelcome({ snapshot, root, title, hello, helloCont
         controlsHeight: controls.offsetHeight || 120, artworkAspect });
     root.dataset.welcomeXr = 'active';
     root.dataset.welcomeHandheld = 'false';
-    Object.assign(root.style, { left: `${bounds.left + bounds.width / 2}px`, top: `${bounds.top + bounds.height / 2}px`,
+    Object.assign(root.style, { left: `${bounds.left + bounds.width / 2}px`, top: `${bounds.top}px`,
         width: width + 'px', maxWidth: width + 'px', height: bounds.height + 'px', gap: '0px' });
+    root.style.transform = 'translateX(-50%)';
+    root.style.transformOrigin = '50% 0%';
     root.style.setProperty('--boot-bios-center', `${bounds.top + bounds.height / 2}px`);
     root.style.setProperty('--boot-bios-handoff-offset-y', '0px');
     root.style.setProperty('--boot-bios-logo-size', `${Math.round(Math.min(320, width * .54, bounds.height * .46))}px`);

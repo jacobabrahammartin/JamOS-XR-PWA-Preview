@@ -1,0 +1,45 @@
+name: XR Browser layout checks
+on:
+  push:
+    branches: [codex/xr-browser-layout]
+  pull_request:
+    paths:
+      - 'preview-overrides/xr-browser-layout.mjs'
+      - 'tools/apply-xr-browser-layout.mjs'
+      - 'tests/xr-browser-layout*'
+      - '.github/workflows/*'
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: preview
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: jacobabrahammartin/JamOS-XR
+          ref: feature/handheld-portrait
+          path: source
+          persist-credentials: false
+          sparse-checkout: |
+            site/src
+            site/assets
+            site/textures
+            site/projects_subdirs/_menu_icons
+            tests
+            tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix source --ignore-scripts --no-audit --no-fund
+      - run: node --test preview/tests/xr-browser-layout.test.mjs
+      - run: node preview/tools/apply-xr-browser-layout.mjs source
+      - run: node --check source/site/src/main.js
+      - run: node --test source/tests/*.test.mjs
+      - run: npm install --prefix preview --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+      - run: node preview/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node preview/tests/xr-browser-layout.browser.cjs source

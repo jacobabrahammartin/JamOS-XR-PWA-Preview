@@ -104,6 +104,16 @@ jobs:
           NODE
       - name: Validate complete authored XR binaries before packaging
         run: node source/tools/validate-xr-assets.mjs source/site/assets/xr
+      - name: Integrate isolated XR Browser layout authority
+        run: |
+          node --test preview/tests/xr-browser-layout.test.mjs
+          node preview/tools/apply-xr-browser-layout.mjs source
+          node --check source/site/src/XRBrowserLayout.mjs
+      - name: Validate rendered XR Browser layout and control targets
+        run: |
+          npm install --prefix preview --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+          node preview/node_modules/playwright/cli.js install --with-deps chromium
+          node preview/tests/xr-browser-layout.browser.cjs source
       - name: Validate PWA, viewport, welcome and portrait contracts
         run: |
           node --check source/site/src/main.js

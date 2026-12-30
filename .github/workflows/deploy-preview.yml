@@ -44,6 +44,16 @@ jobs:
           node-version: '24'
       - name: Install pinned XR behavioral test dependency
         run: npm ci --prefix source --ignore-scripts --no-audit --no-fund
+      - name: Apply isolated XR environmental experience repair
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = '326f8d7bd3ae3f013cfc7c8647ff4753c43b4bf9'
+          git -C source apply --check ../preview/preview-overrides/xr-environmental-pass.patch
+          git -C source apply ../preview/preview-overrides/xr-environmental-pass.patch
+          git -C source apply --check ../preview/preview-overrides/xr-settings-test-fixture.patch
+          git -C source apply ../preview/preview-overrides/xr-settings-test-fixture.patch
+          node --check source/site/src/main.js
+          node --test source/tests/xr-guidance-voice.test.mjs source/tests/xr-voice-output-transport.test.mjs
       - name: Apply PWA capture toggle
         run: |
           cp preview/preview-overrides/JamOSCaptureRecorder.js source/site/src/JamOSCaptureRecorder.js
@@ -281,16 +291,19 @@ jobs:
             .replace('self.addEventListener("install", event => {', 'self.addEventListener("install", event => {\n    event.waitUntil(self.skipWaiting());')
             .replace('self.addEventListener("activate", event => {', 'self.addEventListener("activate", event => {\n    event.waitUntil(self.clients.claim());');
           writeFileSync(path, patched, 'utf8');
-          // Keep the first-entry environmental chooser panel in the Pages bundle.
-          // XR still uses the raw GitHub relay for the remaining large asset catalog,
-          // but this authored panel must be available before service-worker control exists.
+          // Keep the first-entry chooser and activated-mode agent controls available
+          // before service-worker control exists; relay the remaining catalog.
           const firstEntryEnvironmentalPanel = 'source/site/assets/xr/experience/xr_choose_experience_mode_selectable_panel.glb';
           const firstEntryEnvironmentalPanelBytes = readFileSync(firstEntryEnvironmentalPanel);
+          const agentControlsPanel = 'source/site/assets/xr/experience/xr_agent_tts_deactivate_panel.glb';
+          const agentControlsPanelBytes = readFileSync(agentControlsPanel);
           rmSync('source/site/assets/xr', { recursive: true, force: true });
           mkdirSync('source/site/assets/xr/experience', { recursive: true });
           writeFileSync(firstEntryEnvironmentalPanel, firstEntryEnvironmentalPanelBytes);
+          writeFileSync(agentControlsPanel, agentControlsPanelBytes);
           NODE
           test -s source/site/assets/xr/experience/xr_choose_experience_mode_selectable_panel.glb
+          test -s source/site/assets/xr/experience/xr_agent_tts_deactivate_panel.glb
       - name: Prepare isolated preview distribution
         run: |
           set -euo pipefail

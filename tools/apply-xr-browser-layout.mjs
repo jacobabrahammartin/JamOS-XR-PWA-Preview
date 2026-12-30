@@ -14,6 +14,75 @@ const replaceOnce = (before, after) => {
 main = 'import { XR_BROWSER_LAYOUT_CSS, commitXRBrowserWelcome, validateXRBrowserWelcome, commitXRBrowserShell, installXRBrowserLayout } from "./XRBrowserLayout.mjs?v=xr-layout-1";\n' + main;
 replaceOnce('return usesBrowserVerticalLayout() && advanceWebPresentation();',
     'return (usesBrowserVerticalLayout() || isXRBrowserWebFlatSurfaceActive()) && advanceWebPresentation();');
+replaceOnce('function isDomUiAllowed() {\n    return !xrModeGate.isXR();\n}', `function syncXRBrowserCursorOwnershipBoundary(reason = 'cursor-ownership-boundary') {
+    const mode = (() => { try { return String(xrModeGate.getMode()); } catch { return 'web'; } })();
+    const immersive = mode === 'xr-vr' || mode === 'xr-ar';
+    const transition = xrSessionPhase === 'entry' || xrSessionPhase === 'immersed'
+        || (xrSessionPhase === 'exit' && immersive);
+    const suppress = immersive || transition;
+    const cursorNodes = [document.getElementById('custom-cursor'), document.getElementById('cursor-canvas')].filter(Boolean);
+    const magnifierNodes = Array.from(document.querySelectorAll('.jamos-magnifier-root'));
+    if (suppress) {
+        try { magnifyingGlassCursor?.setActive?.(false); } catch { }
+        try { magnifyingGlassCursor?.setRuntimeSuspended?.(true); } catch { }
+        try { cursorSystem?.setExternalCursorVisualOwnerActive?.(false); } catch { }
+        try { cursorSystem?.setTrailOriginOverride?.(null, null); } catch { }
+        try { cursorSystem?.setVisible?.(false); } catch { }
+        try { mouseWaterRippleEffect?.setEnabled?.(false); } catch { }
+        try { mouseWaterRippleEffect?.setVisible?.(false); } catch { }
+        try { mouseWaterRippleEffect?.setInteractionEnabled?.(false); } catch { }
+        try { mouseWaterRippleEffect?.clearMagnifierLens?.(); } catch { }
+        for (const node of [...cursorNodes, ...magnifierNodes]) {
+            try {
+                if (!node.dataset.jamosImmersiveCursorSuppressed) {
+                    node.dataset.jamosImmersiveCursorSuppressed = 'true';
+                    node.dataset.jamosImmersiveCursorPreviousVisibility = node.style.visibility || '';
+                    node.dataset.jamosImmersiveCursorPreviousDisplay = node.style.display || '';
+                }
+                node.style.visibility = 'hidden';
+                if (node.classList.contains('jamos-magnifier-root')) node.style.display = 'none';
+            } catch { }
+        }
+        document.body.dataset.jamosWebCursorOwner = 'immersive-suppressed';
+    }
+    else {
+        for (const node of [...cursorNodes, ...magnifierNodes]) {
+            try {
+                if (node.dataset.jamosImmersiveCursorSuppressed !== 'true') continue;
+                node.style.visibility = node.dataset.jamosImmersiveCursorPreviousVisibility || '';
+                node.style.display = node.dataset.jamosImmersiveCursorPreviousDisplay || '';
+                delete node.dataset.jamosImmersiveCursorSuppressed;
+                delete node.dataset.jamosImmersiveCursorPreviousVisibility;
+                delete node.dataset.jamosImmersiveCursorPreviousDisplay;
+            } catch { }
+        }
+        document.body.dataset.jamosWebCursorOwner = mode === 'xr-browser-web' ? 'xr-browser-web' : 'web';
+    }
+    document.body.dataset.jamosCursorBoundaryReason = String(reason);
+}
+let xrBrowserCursorBoundaryEventsInstalled = false;
+function installXRBrowserCursorBoundaryEvents() {
+    if (xrBrowserCursorBoundaryEventsInstalled) return;
+    xrBrowserCursorBoundaryEventsInstalled = true;
+    const sync = event => syncXRBrowserCursorOwnershipBoundary(event?.type || 'cursor-boundary-event');
+    ['jamos:mode-change', 'jamos:xr-mode-change', 'jamos:xr-session-phase-change',
+        'jamos:xr-ownership-transition', 'visibilitychange', 'pageshow'].forEach(type => {
+        try { window.addEventListener(type, sync, { passive: true }); } catch { }
+    });
+    syncXRBrowserCursorOwnershipBoundary('cursor-boundary-installed');
+}
+installXRBrowserCursorBoundaryEvents();
+function isDomUiAllowed() {
+    return !xrModeGate.isXR();
+}`);
+replaceOnce('function usesBrowserVerticalLayout() {\n    return !xrModeGate.isXR() && !isXRBrowserWebSurfacePolicyActive()\n        && (layout === "rail" || layout === "grid");\n}',
+    'function usesBrowserVerticalLayout() {\n    // XR Browser is a flat browser surface. It uses the measured browser rail/grid\n    // Y solver; only true immersive AR/VR uses the separate XR world presenter.\n    return !xrModeGate.isXR() && (layout === "rail" || layout === "grid");\n}');
+replaceOnce('xrModeGate.setMode(immersiveMode);',
+    "xrModeGate.setMode(immersiveMode);\n    syncXRBrowserCursorOwnershipBoundary('immersive-mode-committed');");
+replaceOnce("body.classList.remove('jamos-xr-browser-web-active');\n        xrModeGate.setMode('web');",
+    "body.classList.remove('jamos-xr-browser-web-active');\n        xrModeGate.setMode('web');\n        syncXRBrowserCursorOwnershipBoundary('web-mode-committed');");
+replaceOnce('cursorSystem?.setVisible?.(cursorParams.visible !== false);',
+    "cursorSystem?.setVisible?.(cursorParams.visible !== false);\n        syncXRBrowserCursorOwnershipBoundary('browser-owner-restore');");
 replaceOnce("function applyXRBrowserWebShellFit(reason = 'xr-browser-web-shell-fit') {\n    const active = isXRBrowserWebFlatSurfaceActive();",
     "function applyXRBrowserWebShellFit(reason = 'xr-browser-web-shell-fit') {\n    const active = isXRBrowserWebFlatSurfaceActive();\n    commitXRBrowserShell({ active, snapshot: getWebLayoutViewport(), reason });");
 // Its existing horizontal fit and input policy stay intact. Vertical geometry

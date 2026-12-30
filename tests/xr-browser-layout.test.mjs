@@ -12,7 +12,8 @@ test('welcome maintains the approved order across panel sizes and long titles', 
                 assert.ok(plan.hello.width <= bounds.width);
                 assert.ok(plan.logo.width <= bounds.width);
                 assert.ok(plan.controls.width <= bounds.width);
-                assert.ok(plan.scroll || plan.contentBottom <= bounds.bottom + 1);
+            assert.equal(plan.scroll, false);
+            assert.ok(plan.contentBottom <= bounds.bottom + 1, `${width}x${height} overflow`);
             }
         }
     }

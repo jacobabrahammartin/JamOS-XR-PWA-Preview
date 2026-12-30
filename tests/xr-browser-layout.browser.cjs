@@ -57,10 +57,14 @@ const path = require('node:path');
                 nodes.root.classList.add('bios-active');
                 const biosValid=layout.validateXRBrowserWelcome(plan,nodes);
                 nodes.root.classList.remove('bios-active');
-                return {valid:layout.validateXRBrowserWelcome(plan,nodes),biosValid,order,scroll:plan.scroll};
+                return {valid:layout.validateXRBrowserWelcome(plan,nodes),biosValid,order,scroll:plan.scroll,
+                    overflowY:getComputedStyle(nodes.root).overflowY,scrollHeight:nodes.root.scrollHeight,clientHeight:nodes.root.clientHeight};
             },size);
             assert.equal(result.valid,'valid');
             assert.equal(result.biosValid,'valid','BIOS intentionally hides the welcome bands');
+            assert.equal(result.scroll,false,'XR welcome must never require scrolling');
+            assert.equal(result.overflowY,'hidden','XR welcome must clip, not scroll');
+            assert.ok(result.scrollHeight <= result.clientHeight + 1,'XR welcome content must fit its viewport');
             result.order.slice(1).forEach((r,i) => assert.ok(r.top >= result.order[i].bottom - 1, JSON.stringify({size,result})));
             await page.locator('.boot-btn').click();
             assert.equal(await page.evaluate(() => document.activeElement.className),'boot-btn');

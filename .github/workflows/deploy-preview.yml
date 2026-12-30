@@ -51,13 +51,10 @@ jobs:
           vendor='source/site/src/xr/voice/vendor'
           mkdir -p "$vendor"
           engine='preview/preview-overrides/xr-local-tts/node_modules/kokoro-js'
-          wasm='preview/preview-overrides/xr-local-tts/node_modules/@huggingface/transformers/dist'
           cp "$engine/dist/kokoro.web.js" "$vendor/kokoro.web.js"
           cp "$engine/LICENSE" "$vendor/KOKORO-LICENSE.txt"
           cp preview/preview-overrides/xr-local-tts/node_modules/@huggingface/transformers/LICENSE "$vendor/TRANSFORMERS-LICENSE.txt"
-          cp "$wasm/ort-wasm-simd-threaded.jsep.mjs" "$vendor/ort-wasm-simd-threaded.jsep.mjs"
-          cp "$wasm/ort-wasm-simd-threaded.jsep.wasm" "$vendor/ort-wasm-simd-threaded.jsep.wasm"
-          test -s "$vendor/ort-wasm-simd-threaded.jsep.wasm"
+          test -s "$vendor/kokoro.web.js"
       - name: Apply isolated XR environmental experience repair
         run: |
           set -euo pipefail

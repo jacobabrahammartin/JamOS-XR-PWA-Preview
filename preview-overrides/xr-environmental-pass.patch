@@ -1,0 +1,539 @@
+diff --git a/site/src/SpatialAutonomousAgentPanel.js b/site/src/SpatialAutonomousAgentPanel.js
+index 670820a..264699d 100644
+--- a/site/src/SpatialAutonomousAgentPanel.js
++++ b/site/src/SpatialAutonomousAgentPanel.js
+@@ -11,22 +11,22 @@ export class SpatialAutonomousAgentPanel extends THREE.Group {
+     constructor() {
+         super();
+         this.name = "SpatialAutonomousAgentPanel";
+-        this.shell = createGlassPanel(0.56, 0.28, 0.016, 0.035, 0x05233f, 0x1dc7ff, 0.22);
++        this.shell = createGlassPanel(0.98, 0.50, 0.016, 0.035, 0x05233f, 0x1dc7ff, 0.22);
+         this.add(this.shell);
+-        this.titleText = createTextPlane("Autonomous Agent", 0.42, 0.055, { fontSizePx: 60, fontWeight: "800", align: "left" });
+-        this.titleText.mesh.position.set(-0.03, 0.1, 0.013);
++        this.titleText = createTextPlane("Autonomous Agent", 0.68, 0.08, { fontSizePx: 60, fontWeight: "800", align: "left" });
++        this.titleText.mesh.position.set(-0.07, 0.17, 0.013);
+         this.add(this.titleText.mesh);
+-        this.statusText = createTextPlane("Idle", 0.16, 0.04, { fontSizePx: 38, textColor: "#83e6ff" });
+-        this.statusText.mesh.position.set(0.18, 0.1, 0.013);
++        this.statusText = createTextPlane("Idle", 0.22, 0.06, { fontSizePx: 38, textColor: "#83e6ff" });
++        this.statusText.mesh.position.set(0.33, 0.17, 0.013);
+         this.add(this.statusText.mesh);
+-        this.bodyText = createTextPlane("", 0.46, 0.12, { fontSizePx: 34, lineHeightPx: 42, align: "left", verticalAlign: "top", maxLines: 4 });
+-        this.bodyText.mesh.position.set(0, 0.0, 0.013);
++        this.bodyText = createTextPlane("", 0.84, 0.26, { fontSizePx: 38, lineHeightPx: 48, align: "left", verticalAlign: "top", maxLines: 6 });
++        this.bodyText.mesh.position.set(0, 0.015, 0.013);
+         this.add(this.bodyText.mesh);
+-        this.primaryButton = createSpatialButton({ width: 0.16, height: 0.05, label: "Start", plateColor: 0x0c294b, emissiveColor: 0x61dfff, glowColor: 0x12a8ff });
+-        this.primaryButton.root.position.set(0.1, -0.095, 0.018);
++        this.primaryButton = createSpatialButton({ width: 0.22, height: 0.066, label: "Start", plateColor: 0x0c294b, emissiveColor: 0x61dfff, glowColor: 0x12a8ff });
++        this.primaryButton.root.position.set(0.17, -0.18, 0.018);
+         this.add(this.primaryButton.root);
+-        this.secondaryButton = createSpatialButton({ width: 0.16, height: 0.05, label: "Mute", plateColor: 0x0c1f38, emissiveColor: 0x85ddff, glowColor: 0x0f8ff0 });
+-        this.secondaryButton.root.position.set(-0.09, -0.095, 0.018);
++        this.secondaryButton = createSpatialButton({ width: 0.22, height: 0.066, label: "Mute", plateColor: 0x0c1f38, emissiveColor: 0x85ddff, glowColor: 0x0f8ff0 });
++        this.secondaryButton.root.position.set(-0.17, -0.18, 0.018);
+         this.add(this.secondaryButton.root);
+     }
+     setCopy(title, body) {
+diff --git a/site/src/SpatialSectionTutorialGuide.js b/site/src/SpatialSectionTutorialGuide.js
+index fb3c5e6..514bb9f 100644
+--- a/site/src/SpatialSectionTutorialGuide.js
++++ b/site/src/SpatialSectionTutorialGuide.js
+@@ -2,6 +2,8 @@ import * as THREE from "three";
+ import { createGlassPanel, createTextPlane, createSpatialButton } from "./XRSpatialUIPrimitives.js";
+ const TMP_V0 = new THREE.Vector3();
+ const TMP_V1 = new THREE.Vector3();
++const TMP_V2 = new THREE.Vector3();
++const TMP_Q0 = new THREE.Quaternion();
+ export class SpatialSectionTutorialGuide extends THREE.Group {
+     object3d = this;
+     shell;
+@@ -14,18 +16,18 @@ export class SpatialSectionTutorialGuide extends THREE.Group {
+     onEvent;
+     currentStep = null;
+     target = null;
+-    anchorOffset = new THREE.Vector3(0.28, 0.12, 0);
++    anchorOffset = new THREE.Vector3(1.48, 0.12, 0.20);
+     desiredPosition = new THREE.Vector3();
+     desiredLookAt = new THREE.Vector3();
+     constructor(options = {}) {
+         super();
+         this.name = "SpatialSectionTutorialGuide";
+         this.onEvent = options.onEvent;
+-        const width = options.width ?? 0.58;
+-        const height = options.height ?? 0.34;
++        const width = options.width ?? 0.98;
++        const height = options.height ?? 0.54;
+         this.shell = createGlassPanel(width, height, 0.016, 0.035, 0x052240, 0x1cc8ff, 0.24);
+         this.add(this.shell);
+-        this.titleText = createTextPlane("Tutorial", width * 0.8, 0.065, {
++        this.titleText = createTextPlane("Tutorial", width * 0.8, 0.09, {
+             fontSizePx: 64,
+             textColor: "#dff9ff",
+             fontWeight: "800",
+@@ -34,7 +36,7 @@ export class SpatialSectionTutorialGuide extends THREE.Group {
+         });
+         this.titleText.mesh.position.set(-width * 0.06, height * 0.28, 0.012);
+         this.add(this.titleText.mesh);
+-        this.bodyText = createTextPlane("", width * 0.86, height * 0.42, {
++        this.bodyText = createTextPlane("", width * 0.86, height * 0.50, {
+             fontSizePx: 38,
+             lineHeightPx: 48,
+             textColor: "#bfefff",
+@@ -46,30 +48,30 @@ export class SpatialSectionTutorialGuide extends THREE.Group {
+         this.bodyText.mesh.position.set(0, 0.018, 0.012);
+         this.add(this.bodyText.mesh);
+         this.primaryButton = createSpatialButton({
+-            width: 0.15,
+-            height: 0.052,
++            width: 0.22,
++            height: 0.066,
+             label: "Continue",
+             plateColor: 0x0b2a52,
+             emissiveColor: 0x4edbff,
+             glowColor: 0x1aa8ff,
+             labelScale: 0.85,
+         });
+-        this.primaryButton.root.position.set(width * 0.14, -height * 0.34, 0.018);
++        this.primaryButton.root.position.set(width * 0.17, -height * 0.36, 0.018);
+         this.add(this.primaryButton.root);
+         this.secondaryButton = createSpatialButton({
+-            width: 0.15,
+-            height: 0.052,
++            width: 0.22,
++            height: 0.066,
+             label: "Skip",
+             plateColor: 0x0b2340,
+             emissiveColor: 0x82dfff,
+             glowColor: 0x0d92f2,
+             labelScale: 0.85,
+         });
+-        this.secondaryButton.root.position.set(-width * 0.02, -height * 0.34, 0.018);
++        this.secondaryButton.root.position.set(-width * 0.17, -height * 0.36, 0.018);
+         this.add(this.secondaryButton.root);
+         this.closeButton = createSpatialButton({
+-            width: 0.06,
+-            height: 0.052,
++            width: 0.075,
++            height: 0.066,
+             label: "×",
+             plateColor: 0x2a1020,
+             emissiveColor: 0xff80a5,
+@@ -101,12 +103,17 @@ export class SpatialSectionTutorialGuide extends THREE.Group {
+             return;
+         if (this.target) {
+             this.target.getWorldPosition(TMP_V0);
+-            this.desiredPosition.copy(TMP_V0).add(this.anchorOffset);
++            this.target.getWorldQuaternion(TMP_Q0);
++            this.desiredPosition.copy(TMP_V0).add(TMP_V2.copy(this.anchorOffset).applyQuaternion(TMP_Q0));
+             this.desiredLookAt.copy(TMP_V0);
+         }
+         this.position.lerp(this.desiredPosition, 1 - Math.exp(-8 * Math.max(0.001, dt)));
+         void camera;
+-        this.lookAt(this.desiredLookAt);
++        // The tether points at the subject; the readable face points at the viewer.
++        if (camera) {
++            camera.getWorldPosition(TMP_V2);
++            this.lookAt(TMP_V2);
++        }
+         this.updateTether();
+         this.primaryButton.updateWorldHit();
+         this.secondaryButton.updateWorldHit();
+diff --git a/site/src/XRAgentGuidancePresenter.js b/site/src/XRAgentGuidancePresenter.js
+index 7dc67c9..639abd5 100644
+--- a/site/src/XRAgentGuidancePresenter.js
++++ b/site/src/XRAgentGuidancePresenter.js
+@@ -1,11 +1,14 @@
+ import * as THREE from "three";
+ import { SpatialAutonomousAgentPanel } from "./SpatialAutonomousAgentPanel.js";
++const TMP_VIEW = new THREE.Vector3();
++const TMP_OFFSET = new THREE.Vector3();
++const TMP_ROTATION = new THREE.Quaternion();
+ export class XRAgentGuidancePresenter extends THREE.Group {
+     object3d = this;
+     panel;
+     anchor = null;
+     desiredPosition = new THREE.Vector3(0.45, 1.45, -0.9);
+-    anchorOffset = new THREE.Vector3(0.42, 0.05, 0);
++    anchorOffset = new THREE.Vector3(1.48, 0.12, 0.20);
+     constructor() {
+         super();
+         this.name = "XRAgentGuidancePresenter";
+@@ -20,12 +23,15 @@ export class XRAgentGuidancePresenter extends THREE.Group {
+     }
+     hide() { this.visible = false; }
+     update(dt, camera) {
+-        void camera;
+         if (this.anchor) {
+-            this.anchor.getWorldPosition(this.desiredPosition).add(this.anchorOffset);
++            this.anchor.getWorldQuaternion(TMP_ROTATION);
++            this.anchor.getWorldPosition(this.desiredPosition).add(TMP_OFFSET.copy(this.anchorOffset).applyQuaternion(TMP_ROTATION));
+         }
+         this.position.lerp(this.desiredPosition, 1 - Math.exp(-7 * Math.max(0.001, dt)));
+-        // Pass 69.17: guidance is stage/anchor locked and must not face the headset camera.
++        if (camera) {
++            camera.getWorldPosition(TMP_VIEW);
++            this.lookAt(TMP_VIEW);
++        }
+         this.panel.update();
+     }
+ }
+diff --git a/site/src/XRGuidanceRuntime.js b/site/src/XRGuidanceRuntime.js
+index c647b19..0be1ff9 100644
+--- a/site/src/XRGuidanceRuntime.js
++++ b/site/src/XRGuidanceRuntime.js
+@@ -146,7 +146,7 @@ export class XRGuidanceRuntime extends THREE.Group {
+             scope: typeof window !== 'undefined' ? window : globalThis,
+             authorize: options.authorizeVoiceOutput,
+         });
+-        this.ttsOrb = new XRTTSOrbSpatial(this.ttsTransport);
++        this.ttsOrb = new XRTTSOrbSpatial(this.ttsTransport, options.getRightOrbPose);
+         this.tutorialManager.position.set(0, 0, 0);
+         this.agent.position.set(0, 0, 0);
+         this.ttsOrb.position.set(0.34, 1.42, -0.98);
+@@ -519,10 +519,8 @@ export class XRGuidanceRuntime extends THREE.Group {
+         const shouldShow = this.tutorialActive
+             || this.agentActive
+             || (this.accessibilityMode && this.voiceSnapshot?.output?.state === 'speaking');
+-        this.ttsOrb.visible = shouldShow;
+-        this.ttsOrb.position.copy(tupleToVector3(this.comfortProfile.guidance.ttsOrbOffset, V2));
++        this.ttsOrb.setRequestedVisible(shouldShow);
+         this.ttsOrb.scale.setScalar(this.comfortProfile.guidance.ttsOrbScale);
+-        this.ttsOrb.setAnchor(target ?? this.options.getRailAnchor?.() ?? null);
+     }
+     speakOnce(owner, key, text) {
+         if (!text || this.ttsMuted || this.lastSpeechKey === key)
+@@ -548,7 +546,7 @@ export class XRGuidanceRuntime extends THREE.Group {
+         const snapshot = this.ttsTransport.getSnapshot();
+         const silent = this.ttsMuted || !snapshot.hasSpeechSynthesis || !snapshot.hasUtteranceConstructor;
+         this.agentDwell = owner === 'agent'
+-            ? { ready: silent, remaining: silent ? Math.min(12, Math.max(3, text.length / 16)) : 1.2 }
++            ? { ready: false, remaining: 1.2 }
+             : null;
+         if (silent)
+             return;
+diff --git a/site/src/XRPanelsStorageRuntime.js b/site/src/XRPanelsStorageRuntime.js
+index d1bece4..5c64dcf 100644
+--- a/site/src/XRPanelsStorageRuntime.js
++++ b/site/src/XRPanelsStorageRuntime.js
+@@ -37,7 +37,9 @@ export class XRPanelsStorageRuntime extends THREE.Group {
+             maxLines: 1,
+         });
+         this.title.mesh.position.set(-0.56, 0.72, 0.05);
+-        this.agentTTSDeactivatePanel = new XRAgentTTSDeactivatePanelPresenter(this);
++        this.agentTTSDeactivatePanel = new XRAgentTTSDeactivatePanelPresenter(this, {
++            onToggleTTS: options.onToggleTTS,
++        });
+         this.modalInputShield = new THREE.Group();
+         this.modalInputShield.name = 'XRModalInputShield_REMOVED_PASS69_38_16';
+         this.modalInputShield.visible = false;
+diff --git a/site/src/XRTTSOrbSpatial.js b/site/src/XRTTSOrbSpatial.js
+index d354942..cbaefa2 100644
+--- a/site/src/XRTTSOrbSpatial.js
++++ b/site/src/XRTTSOrbSpatial.js
+@@ -5,17 +5,21 @@ export class XRTTSOrbSpatial extends THREE.Group {
+     object3d = this;
+     orb;
+     transport;
+-    anchor = null;
+-    desiredPosition = new THREE.Vector3(0.25, 1.35, -0.72);
+-    anchorOffset = new THREE.Vector3(0.16, 0.12, 0);
+-    constructor(transport) {
++    desiredPosition = new THREE.Vector3();
++    rightControllerOffset = new THREE.Vector3(0.04, 0.15, 0.03);
++    rightWristOffset = new THREE.Vector3(0.02, 0.14, 0.02);
++    offsetScratch = new THREE.Vector3();
++    poseKind = 'unavailable';
++    requestedVisible = false;
++    constructor(transport, getRightPose = () => null) {
+         super();
+         this.name = "XRTTSOrbSpatial";
+         this.transport = transport ?? new XRTTSTransportController();
++        this.getRightPose = getRightPose;
+         this.orb = new SpatialTTSOrb();
+         this.add(this.orb);
+     }
+-    setAnchor(anchor) { this.anchor = anchor; }
++    setRequestedVisible(value) { this.requestedVisible = value; }
+     async speak(owner, text) {
+         this.orb.setState("speaking");
+         const completed = await this.transport.speak({ owner, text });
+@@ -29,13 +33,25 @@ export class XRTTSOrbSpatial extends THREE.Group {
+     }
+     update(dt, camera) {
+         void camera;
+-        if (this.anchor) {
+-            this.anchor.getWorldPosition(this.desiredPosition).add(this.anchorOffset);
++        const pose = this.getRightPose();
++        this.poseKind = pose?.kind ?? 'unavailable';
++        this.visible = this.requestedVisible && !!pose;
++        if (!pose) {
++            this.lastPoseKind = 'unavailable';
++            return;
+         }
+-        this.position.lerp(this.desiredPosition, 1 - Math.exp(-7 * Math.max(0.001, dt)));
++        this.offsetScratch.copy(this.poseKind === 'wrist' ? this.rightWristOffset : this.rightControllerOffset)
++            .applyQuaternion(pose.quaternion);
++        this.desiredPosition.copy(pose.position).add(this.offsetScratch);
++        // New tracking ownership snaps to the live pose. Subsequent frames glide
++        // without ever visiting the scene origin or a stale rail anchor.
++        if (this.lastPoseKind !== this.poseKind) this.position.copy(this.desiredPosition);
++        else this.position.lerp(this.desiredPosition, 1 - Math.exp(-7 * Math.max(0.001, dt)));
++        this.lastPoseKind = this.poseKind;
+         const snap = this.transport.getSnapshot();
+         const state = snap.state === "speaking" ? "speaking" : snap.state === "muted" ? "muted" : "idle";
+         this.orb.setState(state);
+         this.orb.update(dt, null);
+     }
++    getReport() { return { poseKind: this.poseKind, requestedVisible: this.requestedVisible, visible: this.visible, worldPosition: this.position.toArray() }; }
+ }
+diff --git a/site/src/main.js b/site/src/main.js
+index 1775f18..cca19eb 100644
+--- a/site/src/main.js
++++ b/site/src/main.js
+@@ -12681,6 +12681,13 @@ function ensureXRPanelsStorageRuntime() {
+         scene: xrScene,
+         camera: xrReferenceCamera,
+         getRailAnchor: () => getXRFrontStageAnchor('XROverlayPanelSlot'),
++        onToggleTTS: () => {
++            const nextMuted = !xrVoiceSessionCoordinator?.outputTransport?.muted;
++            xrAgentUiState.muted = nextMuted;
++            ensureXRVoiceSessionCoordinator().setMuted(nextMuted);
++            xrGuidanceRuntime?.setTTSMuted(nextMuted);
++            pass69123WakeXRPresenters(['guidance-presenter', 'panels-storage-presenter'], 'guidance-state', 'xr-authored-agent-tts-toggle');
++        },
+         onCloseOverlay: () => { try {
+             resetXRImmersiveOverlayState();
+         }
+@@ -12984,6 +12991,23 @@ function ensureXRGuidanceRuntime() {
+         authorizeVoiceOutput: (request) => voiceSession.authorizeOutput(request),
+         getRailAnchor: getXRGuidanceRailAnchor,
+         getAboutAnchor: getXRGuidanceAboutAnchor,
++        getRightOrbPose: () => {
++            const lane = xrAdapter?.input?.sourceRegistry?.getLane?.('right');
++            if (lane?.ownerKind === 'hand') {
++                const hand = xrAdapter?.immersiveHandRuntime?.getHandStates?.()
++                    .find((state) => state.handedness === 'right');
++                const wrist = hand?.joints?.get?.('wrist');
++                if (hand?.phase === 'tracked' && wrist?.valid)
++                    return { kind: 'wrist', position: hand.wristPosition, quaternion: hand.wristQuaternion };
++                return null;
++            }
++            const controller = xrAdapter?.input?.getControllerStates?.()
++                .find((state) => state.handedness === 'right' && state.sourcePresent === true
++                    && state.gripPosePhase === 'tracked');
++            return controller
++                ? { kind: 'controller', position: controller.gripPosePosition, quaternion: controller.gripPoseQuaternion }
++                : null;
++        },
+         getActiveCardLabel: getXRGuidanceActiveCardLabel,
+         getActiveCardDescription: getXRGuidanceActiveCardDescription,
+         getGuidanceCards: () => getActiveImmersiveRailPresenter()?.getItems?.() ?? [],
+@@ -39025,7 +39049,7 @@ function applyExplicitExperienceMode(mode, reason, detail = null) {
+     }
+     reconcileExperienceMode();
+     if (isImmersiveXRMode()) {
+-        pass69123WakeXRPresenters(['guidance-presenter', 'ownership-readmodel-presenter'], 'guidance-state', 'experience-mode:' + m);
++        pass69123WakeXRPresenters(['guidance-presenter', 'panels-storage-presenter', 'ownership-readmodel-presenter'], 'guidance-state', 'experience-mode:' + m);
+         pass69123ReconcilePresenterActivities('guidance-state', 'experience-mode:' + m);
+     }
+ }
+@@ -50192,7 +50216,9 @@ function tickXR(dt, now, xrInput) {
+             const environmentalState = sharedXRExperienceModeSessionAuthority.getState();
+             const environmentPanelPresented = immersive && environmentalState.kind === 'presented';
+             const environmentPanelOwnsOverlay = environmentPanelPresented && xrImmersiveOverlayKind === 'experience-mode';
+-            const storagePanelOpen = immersive && isXRPanelsStorageOverlayOpenForActiveOwner(xrImmersiveOverlayKind);
++            const agentControlsOpen = immersive && xrImmersiveOverlayKind === 'none'
++                && isExplicitAutonomousEnvironmentRuntimeActive();
++            const storagePanelOpen = immersive && (isXRPanelsStorageOverlayOpenForActiveOwner(xrImmersiveOverlayKind) || agentControlsOpen);
+             const runtime = xrPanelsStorageRuntime;
+             if (environmentPanelPresented) {
+                 xrEnvironmentalModePanel?.update(dt);
+@@ -50217,7 +50243,8 @@ function tickXR(dt, now, xrInput) {
+             if (panelsStorageRun === 'wake-event') {
+                 runtime.setPresentationMode(xrModeGate.getMode() === 'xr-ar' ? 'ar' : 'vr');
+                 runtime.setRoute(String(route || 'home'));
+-                runtime.setOverlayKind(isXRStoredPanelOverlayKind(xrImmersiveOverlayKind) ? xrImmersiveOverlayKind : 'none');
++                runtime.setOverlayKind(agentControlsOpen ? 'agent-tts-deactivate'
++                    : isXRStoredPanelOverlayKind(xrImmersiveOverlayKind) ? xrImmersiveOverlayKind : 'none');
+                 // PASS69.268: presenter wake can animate/read state only; environmental
+                 // panel creation and visibility remain exclusive to the lifecycle authority.
+             }
+diff --git a/site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js b/site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js
+index 040ecd6..3c3e19c 100644
+--- a/site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js
++++ b/site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js
+@@ -27,7 +27,8 @@ export class XRAgentTTSDeactivatePanelPresenter {
+     committedVisible = false;
+     visibilityRevision = 0;
+     lastResolveState = 'not-loaded';
+-    constructor(parent) {
++    constructor(parent, options = {}) {
++        this.options = options;
+         this.root.name = 'XRAgentTTSDeactivatePanelStageAnchor';
+         this.root.visible = false;
+         this.root.userData.jamosXRVisualOwner = 'XRAgentTTSDeactivatePanelPresenter';
+@@ -124,7 +125,7 @@ export class XRAgentTTSDeactivatePanelPresenter {
+         if (!this.instance || this.hitTargets.length)
+             return;
+         const rows = [
+-            { id: 'agent-tts-on', names: ['AgentTTSOn_Group'], activate: () => { } },
++            { id: 'agent-tts-on', names: ['AgentTTSOn_Group'], activate: () => this.options.onToggleTTS?.() },
+             { id: 'deactivate', names: ['Deactivate_Group'], activate: () => {
+                     try {
+                         window.dispatchEvent(new CustomEvent('jamos:agent-tts-deactivate', { detail: { source: 'XRAgentTTSDeactivatePanelPresenter', xrNativeMeshPanel: true } }));
+diff --git a/site/src/xr/voice/XRVoiceOutputTransport.js b/site/src/xr/voice/XRVoiceOutputTransport.js
+index 2620c42..66d5ee5 100644
+--- a/site/src/xr/voice/XRVoiceOutputTransport.js
++++ b/site/src/xr/voice/XRVoiceOutputTransport.js
+@@ -18,6 +18,8 @@ export class XRVoiceOutputTransport {
+     active = null;
+     requestSerial = 0;
+     lastError = null;
++    lastStartAt = null;
++    lastEndAt = null;
+ 
+     constructor(options = {}) {
+         this.scope = resolveScope(options.scope);
+@@ -43,7 +45,8 @@ export class XRVoiceOutputTransport {
+         this.lastError = null;
+ 
+         if (this.muted || !this.synth || !this.UtteranceCtor) {
+-            this.setState(this.muted ? 'muted' : 'idle');
++            this.lastError = this.muted ? null : 'speech-engine-unavailable';
++            this.setState(this.muted ? 'muted' : 'failed');
+             return Promise.resolve(false);
+         }
+ 
+@@ -85,14 +88,17 @@ export class XRVoiceOutputTransport {
+                 record.settled = true;
+                 if (this.active === record)
+                     this.active = null;
++                this.lastEndAt = Date.now();
+                 if (serial === this.requestSerial)
+-                    this.setState(this.muted ? 'muted' : 'idle');
++                    this.setState(this.muted ? 'muted' : completed ? 'idle' : 'failed');
+                 resolve(completed);
+             };
+             utterance.onend = () => settle(true);
+             utterance.onstart = () => {
+-                if (this.active === record && serial === this.requestSerial)
++                if (this.active === record && serial === this.requestSerial) {
++                    this.lastStartAt = Date.now();
+                     this.setState('speaking');
++                }
+             };
+             utterance.onerror = (event) => {
+                 if (this.active === record)
+@@ -100,7 +106,7 @@ export class XRVoiceOutputTransport {
+                 settle(false);
+             };
+             this.active = record;
+-            this.setState('speaking');
++            this.setState('starting');
+             try {
+                 // cancel() does not clear the user-agent's paused flag.
+                 // A browser speech pause must not strand a new XR request.
+@@ -188,6 +194,8 @@ export class XRVoiceOutputTransport {
+             hasUtteranceConstructor: !!this.UtteranceCtor,
+             lastStopReason: this.lastStopReason ?? null,
+             lastError: this.lastError,
++            lastStartAt: this.lastStartAt,
++            lastEndAt: this.lastEndAt,
+         });
+     }
+ 
+diff --git a/site/src/xr/voice/XRVoiceSessionCoordinator.js b/site/src/xr/voice/XRVoiceSessionCoordinator.js
+index 64d3a47..6cad09e 100644
+--- a/site/src/xr/voice/XRVoiceSessionCoordinator.js
++++ b/site/src/xr/voice/XRVoiceSessionCoordinator.js
+@@ -269,7 +269,7 @@ export class XRVoiceSessionCoordinator {
+         const key = title + '|' + body;
+         this.lastAccessibilityFocus = Object.freeze({ label: title, text: body, key });
+         if (!force && ['tutorial', 'agent', 'autonomous'].includes(this.outputTransport.owner)
+-            && ['speaking', 'paused'].includes(this.outputTransport.state))
++            && ['starting', 'speaking', 'paused'].includes(this.outputTransport.state))
+             return false;
+         if (!force && key === this.lastAccessibilityFocusKey)
+             return false;
+diff --git a/tests/xr-guidance-voice.test.mjs b/tests/xr-guidance-voice.test.mjs
+index d510cdb..eb3753a 100644
+--- a/tests/xr-guidance-voice.test.mjs
++++ b/tests/xr-guidance-voice.test.mjs
+@@ -62,8 +62,7 @@ test('autonomous progression waits for narration; stale completion cannot advanc
+     assert.equal(runtime.agentDwell.ready, false, 'cancel is not tour completion');
+     runtime.ttsMuted = true;
+     runtime.presentAgentStep({ title: 'Silent', body: 'Read this visually' });
+-    assert.equal(runtime.agentDwell.ready, true);
+-    assert(runtime.agentDwell.remaining >= 3);
++    assert.equal(runtime.agentDwell.ready, false, 'unavailable narration keeps manual progression available without silently advancing');
+ });
+ 
+ test('XR tutorial, autonomous and independent accessibility retain distinct speech permissions', async () => {
+@@ -77,7 +76,7 @@ test('XR tutorial, autonomous and independent accessibility retain distinct spee
+     const tutorial = coordinator.speak('tutorial', 'Tutorial');
+     coordinator.setAccessibilityMode(false);
+     coordinator.setVoiceAssistanceEnabled(false);
+-    assert.equal(coordinator.outputTransport.state, 'speaking');
++    assert.equal(coordinator.outputTransport.state, 'starting');
+     assert.equal(await coordinator.speak('agent', 'Unauthorized'), false);
+     coordinator.setEnvironmentMode('automated');
+     assert.equal(await tutorial, false);
+@@ -88,7 +87,7 @@ test('XR tutorial, autonomous and independent accessibility retain distinct spee
+     const accessibility = coordinator.speak('accessibility', 'Focused card');
+     assert.equal(await agent, false);
+     coordinator.setEnvironmentMode('off');
+-    assert.equal(coordinator.outputTransport.state, 'speaking', 'environment Off preserves independent accessibility speech');
++    assert.equal(coordinator.outputTransport.state, 'starting', 'environment Off preserves independent accessibility speech request');
+     coordinator.handleVisibilityState('hidden');
+     assert.equal(await accessibility, false);
+     assert.equal(await coordinator.speak('accessibility', 'Hidden'), false);
+diff --git a/tests/xr-voice-output-transport.test.mjs b/tests/xr-voice-output-transport.test.mjs
+index bd80fd5..fd3d0e1 100644
+--- a/tests/xr-voice-output-transport.test.mjs
++++ b/tests/xr-voice-output-transport.test.mjs
+@@ -43,9 +43,12 @@ test('XR output marks utterances for isolation from web speech hooks', async ()
+ 
+     const completion = transport.speak({ owner: 'tutorial', text: 'XR tutorial' });
+     assert.equal(harness.calls.length, 1);
++    assert.equal(transport.getSnapshot().state, 'starting');
+     assert.equal(harness.calls[0].__jamosSpeechAuthority, 'xr-native-voice-output');
+     assert.equal(transport.getSnapshot().authority, 'xr-native-voice-output');
+ 
++    harness.calls[0].onstart();
++    assert.equal(transport.getSnapshot().state, 'speaking');
+     harness.calls[0].finish();
+     assert.equal(await completion, true);
+     assert.equal(transport.getSnapshot().state, 'idle');
+@@ -59,9 +62,29 @@ test('XR output cancels the active utterance at the immersive boundary', async (
+     });
+ 
+     const completion = transport.speak({ owner: 'accessibility', text: 'Current card' });
+-    assert.equal(transport.getSnapshot().state, 'speaking');
++    assert.equal(transport.getSnapshot().state, 'starting');
+     transport.stop('xr-session-ended');
+     assert.equal(await completion, false);
+     assert.equal(transport.getSnapshot().state, 'idle');
+     assert.equal(transport.getSnapshot().lastStopReason, 'xr-session-ended');
+ });
++
++test('XR output reports unavailable speech and actual start separately', async () => {
++    const unavailable = new XRVoiceOutputTransport({ scope: {}, authorize: () => true });
++    assert.equal(await unavailable.speak({ owner: 'tutorial', text: 'Unavailable' }), false);
++    assert.equal(unavailable.getSnapshot().state, 'failed');
++    assert.equal(unavailable.getSnapshot().lastError, 'speech-engine-unavailable');
++
++    const harness = makeHarness();
++    const transport = new XRVoiceOutputTransport({
++        scope: { speechSynthesis: harness.synth, SpeechSynthesisUtterance: FakeUtterance },
++        authorize: () => true,
++    });
++    const completion = transport.speak({ owner: 'agent', text: 'Audible only after start' });
++    assert.equal(transport.getSnapshot().lastStartAt, null);
++    harness.calls[0].onstart();
++    assert.equal(transport.getSnapshot().state, 'speaking');
++    assert.equal(typeof transport.getSnapshot().lastStartAt, 'number');
++    harness.calls[0].finish();
++    assert.equal(await completion, true);
++});

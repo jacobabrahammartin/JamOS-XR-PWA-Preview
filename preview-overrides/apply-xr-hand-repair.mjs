@@ -1,0 +1,236 @@
+// PWA Preview-only XR hand repair: operates on the pinned source checkout.
+// Preserves production source and the existing hand, bangle, ray and voxel owners.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const root = process.argv[2] ?? 'source';
+
+function replaceExact(path, before, after, occurrences = 1) {
+    const file = join(root, path);
+    const source = readFileSync(file, 'utf8');
+    const count = source.split(before).length - 1;
+    if (count !== occurrences)
+        throw new Error(path + ': expected ' + occurrences + ' anchors, got ' + count + ': ' + before.slice(0, 90));
+    writeFileSync(file, source.replaceAll(before, after), 'utf8');
+}
+
+function replaceSection(path, start, end, replacement) {
+    const file = join(root, path);
+    const source = readFileSync(file, 'utf8');
+    const startIndex = source.indexOf(start);
+    const endIndex = source.indexOf(end, startIndex + start.length);
+    if (startIndex < 0 || endIndex < 0 || source.indexOf(start, startIndex + start.length) !== -1)
+        throw new Error(path + ': section anchors not unique: ' + start);
+    writeFileSync(file, source.slice(0, startIndex) + replacement + source.slice(endIndex), 'utf8');
+}
+
+// #region Controller physical-source continuity
+const registry = 'site/src/xr/input/XRInputSourceRegistry.js';
+replaceExact(registry,
+    '    getRevision() {\n        return this.revision;\n    }',
+    '    getRevision() {\n        return this.revision;\n    }\n\n' +
+    '    // Existing per-session observation, shared with controller pose resolution.\n' +
+    '    getPhysicalSources() {\n        return this.sessionSourceScratch;\n    }');
+replaceExact(registry,
+    'if (!source?.hand || seen.has(source))',
+    'if (!source || seen.has(source)\n' +
+    '                        || (!source.hand && !source.gripSpace && !source.targetRaySpace && !source.gamepad))',
+    2);
+
+const raycaster = 'site/src/XRInputRaycaster.js';
+replaceExact(raycaster,
+    '        this.sourceRegistry.updateFromSession(session, nowMs);\n        const usedSources = this.usedInputSourceScratch;',
+    '        this.sourceRegistry.updateFromSession(session, nowMs);\n' +
+    '        // Retain controller identity when Quest moves a physical controller\n' +
+    '        // from inputSources into trackedSources during simultaneous tracking.\n' +
+    '        // The registry already resolves physical presence: no second sampler.\n' +
+    '        const physicalSources = this.sourceRegistry.getPhysicalSources();\n' +
+    '        for (const source of physicalSources) {\n' +
+    '            if (!source.hand && !inputSources.includes(source))\n' +
+    '                inputSources.push(source);\n' +
+    '        }\n' +
+    '        const usedSources = this.usedInputSourceScratch;');
+// #endregion
+
+// #region Entry visibility: require an actual renderable hand and voxel map
+const handRenderer = 'site/src/xr/hands/XRHolographicHandRenderer.js';
+replaceExact(handRenderer,
+    '    findControllerState(controllerStates, handedness) {',
+    '    getEntryReadiness(handState) {\n' +
+    '        const entry = this.entries.get(handState?.handedness);\n' +
+    '        const currentRig = handState?.sourcePresent === true\n' +
+    '            && handState?.visualRigState === XR_HAND_VISUAL_RIG_STATE.COMPLETE_CURRENT\n' +
+    '            && Number(handState?.validJoints) === XR_HAND_JOINTS.length\n' +
+    '            && Number(handState?.visualPoseEpoch) > 0;\n' +
+    '        const loadedRig = entry?.root?.isObject3D === true\n' +
+    '            && entry?.boneByJointName?.size === XR_HAND_JOINTS.length;\n' +
+    '        const preparedVoxel = this.voxelMaterializationEnabled === true\n' +
+    '            ? entry?.voxelPresenter?.voxelMesh?.isMesh === true\n' +
+    '            : true;\n' +
+    '        return currentRig && loadedRig && preparedVoxel ? "ready" : "pending";\n' +
+    '    }\n\n' +
+    '    findControllerState(controllerStates, handedness) {');
+
+const handPresentation = 'site/src/xr/hands/XRHandPresentationAuthority.js';
+replaceExact(handPresentation,
+    '    observeModality(handState, sourceLane, nowMs) {',
+    '    observeModality(handState, sourceLane, nowMs, entryReadiness = "ready") {');
+replaceExact(handPresentation,
+    '        const currentPoseCode = Number(\n            handState?.sourcePresent === true\n            && Number(handState?.validJoints ?? 0) > 0\n        );',
+    '        const currentPoseCode = Number(\n' +
+    '            handState?.sourcePresent === true\n' +
+    '            && Number(handState?.validJoints ?? 0) > 0\n' +
+    '            && (record.entryMaterializationPhase !== XR_HAND_ENTRY_MATERIALIZATION_PHASE.ARMED\n' +
+    '                || entryReadiness === "ready")\n' +
+    '        );');
+// #endregion
+
+// #region Anatomical palm helper: one living proxy and one command authority
+const surface = 'site/src/xr/hands/XRHandSurfaceProxyRig.js';
+replaceExact(surface,
+    '    RIGHT_WRIST_ACTIVATED: "right-wrist-activated",',
+    '    RIGHT_WRIST_ACTIVATED: "right-wrist-activated",\n' +
+    '    PALM_HELPER_ACTIVATED: "palm-helper-activated",');
+
+const thenarStart = '        let thenarCurrent = side.thenarAnchorCalibratedSourceEpoch === side.sourceEpoch;';
+const thenarEnd = '        // The index control uses the sampled proximal-joint quaternion as the live';
+const thenarReplacement = [
+'        // Calibrate the contact volume once for this optical source. Its authored',
+'        // anatomical frame follows the *current* wrist/thumb/palm joints, rather',
+'        // than remaining at the calibration pose when the hand articulates.',
+'        let thenarCurrent = false;',
+'        if (thumbMeta) {',
+'            const thumbProminenceReference = this.positionScratch.copy(thumbMeta.position);',
+'            if (thumbProximal)',
+'                thumbProminenceReference.lerp(thumbProximal.position, CALIBRATION_PROFILE.thenar.thumbProximalBlendRatio);',
+'            if (side.thenarAnchorCalibratedSourceEpoch !== side.sourceEpoch) {',
+'                const trackedRise = Math.max(',
+'                    Number(thumbMeta.radius) || 0,',
+'                    Number(thumbProximal?.radius) || 0,',
+'                    Number(palmBasis.wrist.radius) || 0,',
+'                    palmWidth * CALIBRATION_PROFILE.thenar.surfaceRiseRatio,',
+'                );',
+'                side.thenarSurfaceRiseMeters = clamp(',
+'                    trackedRise, CALIBRATION_PROFILE.thenar.minSurfaceRise, CALIBRATION_PROFILE.thenar.maxSurfaceRise,',
+'                );',
+'                side.thenarLengthBasisMeters = palmBasis.wrist.position.distanceTo(thumbProminenceReference);',
+'                side.thenarWidthBasisMeters = thumbProminenceReference.distanceTo(palmBasis.indexMeta.position);',
+'            }',
+'            const thenarCenterline = this.positionScratch2.copy(thumbProminenceReference)',
+'                .lerp(palmBasis.indexMeta.position, CALIBRATION_PROFILE.thenar.transverseTowardIndexRatio)',
+'                .addScaledVector(side.longitudinalAxis, palmWidth * CALIBRATION_PROFILE.thenar.longitudinalTowardFingersRatio);',
+'            const thenarSurfacePoint = this.localScratch.copy(thenarCenterline)',
+'                .addScaledVector(palmBasis.palmarNormal, side.thenarSurfaceRiseMeters);',
+'            const thenarAxis = this.localScratch2.copy(thumbProximal?.position ?? thumbMeta.position)',
+'                .sub(thumbMeta.position);',
+'            if (thenarAxis.lengthSq() <= EPSILON)',
+'                thenarAxis.copy(thumbMeta.position).sub(palmBasis.wrist.position);',
+'            thenarCurrent = this.setAnchorFromWorldFrame(',
+'                side, side.thenarAnchor, thenarSurfacePoint, thenarAxis, palmBasis.palmarNormal,',
+'            );',
+'            if (thenarCurrent)',
+'                side.thenarAnchorCalibratedSourceEpoch = side.sourceEpoch;',
+'        }',
+'',
+].join('\n');
+replaceSection(surface, thenarStart, thenarEnd, thenarReplacement);
+replaceExact(surface,
+    '    consumeActivationEvents(out = []) {',
+    '    publishPalmHelperContact(proxy, nowMs) {\n' +
+    '        // A held, explicitly qualified contact is an edge, not continuous\n' +
+    '        // materialization polling. Wrist activation keeps its own path.\n' +
+    '        switch (proxy?.kind) {\n' +
+    '            case XR_HAND_SURFACE_PROXY_KIND.THENAR_PROMINENCE:\n' +
+    '                if (proxy.contact === XR_SURFACE_PROXY_CONTACT.HELD && proxy.activationArmed) {\n' +
+    '                    proxy.activationArmed = false;\n' +
+    '                    this.pendingEvents.push(Object.freeze({\n' +
+    '                        type: XR_HAND_SURFACE_PROXY_EVENT.PALM_HELPER_ACTIVATED,\n' +
+    '                        handedness: proxy.handedness,\n' +
+    '                        atMs: nowMs,\n' +
+    '                    }));\n' +
+    '                }\n' +
+    '                break;\n' +
+    '            default: break;\n' +
+    '        }\n' +
+    '    }\n\n' +
+    '    consumeActivationEvents(out = []) {');
+replaceExact(surface,
+    '                this.advanceContact(proxy, gap, nowMs);\n            }\n        }\n\n        for (const wristSide of SIDES) {',
+    '                this.advanceContact(proxy, gap, nowMs);\n' +
+    '                this.publishPalmHelperContact(proxy, nowMs);\n' +
+    '            }\n        }\n\n        for (const wristSide of SIDES) {');
+
+const runtime = 'site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js';
+replaceExact(runtime,
+    'XRHandSurfaceProxyRig, XR_HAND_SURFACE_PROXY_KIND, XR_SURFACE_PROXY_CONTACT, XR_SURFACE_PROXY_ELIGIBILITY',
+    'XRHandSurfaceProxyRig, XR_HAND_SURFACE_PROXY_KIND, XR_HAND_SURFACE_PROXY_EVENT, XR_SURFACE_PROXY_CONTACT, XR_SURFACE_PROXY_ELIGIBILITY');
+
+replaceExact(runtime,
+    '            && this.isManualPresentationGestureLaneOwned(handedness) !== true;\n    }\n\n    isWristProxyContactEnabled',
+    '            && this.handSprawlGesture.getRecord(handedness)?.phase === XR_HAND_SPRAWL_GESTURE_PHASE.NEUTRAL\n' +
+    '            && this.getEstablishedHandCaptureOwner(handedness) === "none";\n' +
+    '    }\n\n    isWristProxyContactEnabled');
+
+replaceExact(runtime,
+    '            this.handPresentation.observeModality?.(hand, sourceLane, nowMs);',
+    '            this.handPresentation.observeModality?.(\n' +
+    '                hand, sourceLane, nowMs,\n' +
+    '                this.holographicHands.getEntryReadiness?.(hand) ?? "ready",\n' +
+    '            );');
+
+replaceExact(runtime,
+    '        for (let i = 0; i < this.surfaceProxyEvents.length; i++) {\n' +
+    '            const event = this.surfaceProxyEvents[i];\n' +
+    '            this.wristControlPresenter.requestWrist?.(event?.wristHandedness, event?.atMs ?? nowMs);\n' +
+    '        }',
+    '        for (let i = 0; i < this.surfaceProxyEvents.length; i++)\n' +
+    '            this.consumeSurfaceProxyActivation(this.surfaceProxyEvents[i], nowMs);');
+
+replaceExact(runtime,
+    '    getEstablishedHandCaptureOwner(handedness) {',
+    '    consumeSurfaceProxyActivation(event, nowMs) {\n' +
+    '        switch (event?.type) {\n' +
+    '            case XR_HAND_SURFACE_PROXY_EVENT.PALM_HELPER_ACTIVATED:\n' +
+    '                this.handPresentation.toggleManualVisibility?.(\n' +
+    '                    event.handedness, event.atMs ?? nowMs, "manual-palm-helper",\n' +
+    '                );\n' +
+    '                return "hand-visibility";\n' +
+    '            case XR_HAND_SURFACE_PROXY_EVENT.LEFT_WRIST_ACTIVATED:\n' +
+    '            case XR_HAND_SURFACE_PROXY_EVENT.RIGHT_WRIST_ACTIVATED:\n' +
+    '                this.wristControlPresenter.requestWrist?.(event.wristHandedness, event.atMs ?? nowMs);\n' +
+    '                return "wrist-control";\n' +
+    '            default: return "unrecognized";\n' +
+    '        }\n' +
+    '    }\n\n' +
+    '    getEstablishedHandCaptureOwner(handedness) {');
+// #endregion
+
+// #region Fist-to-sprawl: timed anatomical proof, not derivative-rate guess
+const sprawl = 'site/src/xr/hands/XRHandSprawlGestureResolver.js';
+replaceExact(sprawl, '    maxSprawlCommitMs: 160,', '    maxSprawlCommitMs: 220,');
+replaceExact(sprawl,
+    '                    && opennessDelta >= PROFILE.minOpennessDelta\n' +
+    '                    && record.peakExpansionVelocity >= PROFILE.minExpansionVelocityPerSecond;',
+    '                    && opennessDelta >= PROFILE.minOpennessDelta;');
+replaceExact(sprawl,
+    '                const openedTooSlowly = metrics.openScore >= PROFILE.releaseOpenScore\n' +
+    '                    && record.peakExpansionVelocity < PROFILE.minExpansionVelocityPerSecond;\n' +
+    '                if (elapsed > PROFILE.maxSprawlCommitMs || openedTooSlowly) {',
+    '                // The authorized opening interval already bounds speed; a\n' +
+    '                // noisy velocity derivative cannot veto an anatomical commit.\n' +
+    '                if (elapsed > PROFILE.maxSprawlCommitMs) {');
+// #endregion
+
+// #region Reversible distance-pointer lifecycle
+const pointer = 'site/src/xr/hands/XRHandPointerLifecycleAuthority.js';
+replaceExact(pointer,
+    '            case target === "retracted" && record.phase === XR_HAND_POINTER_PHASE.EXTENDED:',
+    '            case target === "retracted" && (\n' +
+    '                record.phase === XR_HAND_POINTER_PHASE.EXTENDED\n' +
+    '                || record.phase === XR_HAND_POINTER_PHASE.EXTENDING\n' +
+    '            ):');
+// The ray presenter already takes its retraction start from the *current*
+// displayed reticle, so reversal retains visual continuity without new pose logic.
+// #endregion
+
+console.log('Applied scoped XR hand source, visibility, anatomical helper and pointer repair.');

@@ -72,12 +72,20 @@ jobs:
           set -euo pipefail
           git -C source apply --check ../preview/preview-overrides/xr-hand-live-pose.patch
           git -C source apply ../preview/preview-overrides/xr-hand-live-pose.patch
+          node preview/preview-overrides/apply-xr-hand-repair.mjs source
+          node --check source/site/src/xr/input/XRInputSourceRegistry.js
+          node --check source/site/src/XRInputRaycaster.js
+          node --check source/site/src/xr/hands/XRHandJointSampler.js
+          node --check source/site/src/xr/hands/XRHandPresentationAuthority.js
+          node --check source/site/src/xr/hands/XRHandSprawlGestureResolver.js
+          node --check source/site/src/xr/hands/XRHandSurfaceProxyRig.js
+          node --check source/site/src/xr/hands/XRHandPointerLifecycleAuthority.js
           node --check source/site/src/JamOSXRAdapter.js
           node --check source/site/src/xr/hands/XRControllerHandGraspSolver.js
           node --check source/site/src/xr/hands/XRHolographicHandRenderer.js
           node --check source/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js
           node --check source/site/src/xr/hands/XRWristControlPresenter.js
-          node --test source/tests/xr-hand-controller-visual-authority.test.mjs source/tests/xr-wrist-controller-anchor.test.mjs source/tests/xr-wrist-mode-switch.test.mjs
+          node --test source/tests/xr-hand-controller-visual-authority.test.mjs source/tests/xr-wrist-controller-anchor.test.mjs source/tests/xr-wrist-mode-switch.test.mjs preview/tests/xr-hand-repair.test.mjs
       - name: Apply PWA capture toggle
         run: |
           cp preview/preview-overrides/JamOSCaptureRecorder.js source/site/src/JamOSCaptureRecorder.js

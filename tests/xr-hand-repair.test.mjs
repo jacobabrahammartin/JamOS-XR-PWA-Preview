@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { XRInputSourceRegistry } from '../../source/site/src/xr/input/XRInputSourceRegistry.js';
+import {
+    XRHandSurfaceProxyRig, XR_HAND_SURFACE_PROXY_KIND,
+    XR_HAND_SURFACE_PROXY_EVENT,
+} from '../../source/site/src/xr/hands/XRHandSurfaceProxyRig.js';
+import { XRImmersiveHandRuntimeAuthority } from '../../source/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js';
+import { XRHandPointerLifecycleAuthority } from '../../source/site/src/xr/hands/XRHandPointerLifecycleAuthority.js';
+import {
+    XRHandPresentationAuthority, XR_HAND_PRESENTATION_PHASE,
+} from '../../source/site/src/xr/hands/XRHandPresentationAuthority.js';
+import { XRHandMaterializationEffect } from '../../source/site/src/xr/hands/XRHandMaterializationEffect.js';
+import { XRHandDematerializationEffect } from '../../source/site/src/xr/hands/XRHandDematerializationEffect.js';
+import { XRHolographicHandRenderer } from '../../source/site/src/xr/hands/XRHolographicHandRenderer.js';
+import {
+    XR_HAND_JOINTS, XR_HAND_VISUAL_RIG_STATE,
+} from '../../source/site/src/xr/hands/XRHandJointSampler.js';
+
+test('physical controller remains present and has one identity across WebXR source migration', () => {
+    const registry = new XRInputSourceRegistry();
+    const controller = { handedness: 'right', gripSpace: {}, gamepad: { buttons: [] } };
+    const hand = { handedness: 'right', hand: new Map([['wrist', {}]]) };
+
+    registry.updateFromSession({ inputSources: [controller], trackedSources: [] }, 100);
+    const epoch = registry.getOwnerEpoch('right');
+    assert.equal(registry.getLane('right').controllerPresent, true);
+
+    registry.updateFromSession({ inputSources: [hand], trackedSources: [controller] }, 120);
+    assert.equal(registry.getLane('right').controllerPresent, true);
+    assert.equal(registry.getLane('right').handPresent, true);
+    assert.equal(registry.getLane('right').controllerSource, controller);
+    assert.equal(registry.getOwnerEpoch('right'), epoch);
+    assert.deepEqual(registry.getPhysicalSources(), [hand, controller]);
+});
+
+test('entry effect waits for the complete rig, loaded GLB and prepared voxel mesh', () => {
+    const renderer = new XRHolographicHandRenderer({ scene: null, presentationAuthority: null });
+    const hand = {
+        handedness: 'left', sourcePresent: true,
+        validJoints: XR_HAND_JOINTS.length,
+        visualRigState: XR_HAND_VISUAL_RIG_STATE.COMPLETE_CURRENT,
+        visualPoseEpoch: 1,
+    };
+    assert.equal(renderer.getEntryReadiness(hand), 'pending');
+    const entry = {
+        root: { isObject3D: true },
+        boneByJointName: { size: XR_HAND_JOINTS.length },
+        voxelPresenter: { voxelMesh: { isMesh: true } },
+    };
+    renderer.entries.set('left', entry);
+    assert.equal(renderer.getEntryReadiness(hand), 'ready');
+    entry.voxelPresenter.voxelMesh = null;
+    assert.equal(renderer.getEntryReadiness(hand), 'pending');
+    entry.voxelPresenter.voxelMesh = { isMesh: true };
+    hand.validJoints -= 1;
+    assert.equal(renderer.getEntryReadiness(hand), 'pending');
+    renderer.entries.clear();
+});
+
+test('entry transition remains dematerialized until renderer confirms readiness', () => {
+    const authority = new XRHandPresentationAuthority({
+        materializationEffect: new XRHandMaterializationEffect({ durationMs: 200 }),
+        dematerializationEffect: new XRHandDematerializationEffect({ durationMs: 200 }),
+        eventTarget: { addEventListener() {}, removeEventListener() {} },
+    });
+    authority.reset(0);
+    const hand = { handedness: 'left', sourcePresent: true, validJoints: 25, phase: 'tracked' };
+    const lane = { ownerKind: 'controller', controllerPresent: true };
+    authority.observeModality(hand, lane, 100, 'pending');
+    assert.equal(authority.getRecord('left').phase, XR_HAND_PRESENTATION_PHASE.DEMATERIALIZED);
+    assert.equal(authority.getRecord('left').commandCount, 0);
+    authority.observeModality(hand, lane, 120, 'ready');
+    assert.equal(authority.getRecord('left').phase, XR_HAND_PRESENTATION_PHASE.MATERIALIZING);
+    assert.equal(authority.getRecord('left').commandCount, 1);
+    authority.observeModality(hand, lane, 130, 'pending');
+    assert.equal(authority.getRecord('left').commandCount, 1);
+    authority.dispose();
+});
+
+test('palm helper emits one semantic activation per deliberate contact hold', () => {
+    const rig = new XRHandSurfaceProxyRig({ scene: null });
+    const palm = rig.getProxy('left', XR_HAND_SURFACE_PROXY_KIND.THENAR_PROMINENCE);
+    rig.advanceContact(palm, 0, 100);
+    rig.publishPalmHelperContact(palm, 100);
+    assert.equal(rig.consumeActivationEvents([]).length, 0);
+
+    rig.advanceContact(palm, 0, 200);
+    rig.publishPalmHelperContact(palm, 200);
+    rig.publishPalmHelperContact(palm, 220);
+    const first = rig.consumeActivationEvents([]);
+    assert.equal(first.length, 1);
+    assert.equal(first[0].type, XR_HAND_SURFACE_PROXY_EVENT.PALM_HELPER_ACTIVATED);
+    assert.equal(first[0].handedness, 'left');
+
+    rig.advanceContact(palm, 0.5, 240);
+    rig.advanceContact(palm, 0, 260);
+    rig.advanceContact(palm, 0, 360);
+    rig.publishPalmHelperContact(palm, 360);
+    assert.equal(rig.consumeActivationEvents([]).length, 1);
+    rig.dispose();
+});
+
+test('palm and wrist actions retain independent command owners', () => {
+    const runtime = Object.create(XRImmersiveHandRuntimeAuthority.prototype);
+    const calls = [];
+    runtime.handPresentation = {
+        toggleManualVisibility: (side, atMs, cause) => calls.push(['hand', side, cause]),
+    };
+    runtime.wristControlPresenter = {
+        requestWrist: (side) => calls.push(['wrist', side]),
+    };
+    assert.equal(runtime.consumeSurfaceProxyActivation({
+        type: XR_HAND_SURFACE_PROXY_EVENT.PALM_HELPER_ACTIVATED, handedness: 'right', atMs: 100,
+    }, 100), 'hand-visibility');
+    assert.equal(runtime.consumeSurfaceProxyActivation({
+        type: XR_HAND_SURFACE_PROXY_EVENT.LEFT_WRIST_ACTIVATED, wristHandedness: 'left', atMs: 200,
+    }, 200), 'wrist-control');
+    assert.deepEqual(calls, [['hand', 'right', 'manual-palm-helper'], ['wrist', 'left']]);
+});
+
+test('explicit pointer retraction is accepted before extension finishes', () => {
+    const pointer = new XRHandPointerLifecycleAuthority();
+    pointer.requestVisibility('left', 'extended', 100);
+    assert.equal(pointer.getState('left').phase, 'extending');
+    pointer.requestVisibility('left', 'retracted', 140);
+    assert.equal(pointer.getState('left').phase, 'retracting');
+    pointer.updateTransition(pointer.getState('left'), 500);
+    assert.equal(pointer.getState('left').phase, 'retracted');
+});

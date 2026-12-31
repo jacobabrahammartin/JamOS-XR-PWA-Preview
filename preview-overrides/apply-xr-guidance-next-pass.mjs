@@ -153,10 +153,7 @@ replace('site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js',
     '        this.root.userData.jamosXRAgentTTSPanelVisible = canShow;\n        if (canShow !== this.committedVisible) {',
     '        this.root.userData.jamosXRAgentTTSPanelVisible = canShow;\n        if (canShow !== this.committedVisible) {\n            for (const hit of this.hitTargets) {\n                hit.userData.jamosXRInputActive = canShow;\n                notifyXRInteractionTargetStateChanged(hit, "agent-tts-panel-presentation");\n            }',
     'agent-glb-hit-target-lifecycle');
-replace('site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js',
-    '            hit.userData.jamosXRInputOnlyHitTarget = true;',
-    '            hit.userData.jamosXRInputActive = false;\n            hit.userData.jamosXRInputOnlyHitTarget = true;',
-    'agent-hit-initially-disabled');
+
 // #endregion
 
 // #region Exclusive directional input ownership; no second raycast loop

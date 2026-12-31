@@ -163,4 +163,38 @@ replace('site/src/main.js',
     'focus-owns-directional-input');
 // #endregion
 
+
+// #region Finite XR frosted-glass prompt presentation
+// Reuse each guide's existing glass mesh. A short settled transition avoids
+// costly fullscreen blur passes and never creates an input-blocking overlay.
+replace('site/src/SpatialSectionTutorialGuide.js',
+    '    currentStep = null;\n    target = null;',
+    '    currentStep = null;\n    frostProgress = 0;\n    target = null;',
+    'tutorial-frost-progress');
+replace('site/src/SpatialSectionTutorialGuide.js',
+    '        this.currentStep = step;\n        this.target = step?.target ?? null;',
+    '        this.currentStep = step;\n        this.frostProgress = 0;\n        this.target = step?.target ?? null;',
+    'tutorial-frost-new-prompt');
+replace('site/src/SpatialSectionTutorialGuide.js',
+    '        // Placement is exclusively owned by XRGuidanceRuntime and the stable\n        // XROverlayPanelSlot. Never chase an individual card or pivot at HMD.\n        void dt;\n        void camera;',
+    '        // Animate only while an active prompt moves into its settled Aqua frost.\n        const next = Math.min(1, this.frostProgress + Math.max(0, dt) / 0.24);\n        if (next !== this.frostProgress) {\n            this.frostProgress = next;\n            const easing = next * next * (3 - 2 * next);\n            this.shell.material.opacity = THREE.MathUtils.lerp(0.22, 0.72, easing);\n            this.shell.material.color.setRGB(\n                THREE.MathUtils.lerp(0.02, 0.11, easing),\n                THREE.MathUtils.lerp(0.12, 0.28, easing),\n                THREE.MathUtils.lerp(0.22, 0.38, easing));\n        }\n        // Pose is exclusively owned by XRGuidanceRuntime. No HMD pivot.\n        void camera;',
+    'tutorial-frost-finite-transition');
+replace('site/src/SpatialAutonomousAgentPanel.js',
+    '    statusText;\n    constructor() {',
+    '    statusText;\n    frostProgress = 0;\n    constructor() {',
+    'agent-frost-progress');
+replace('site/src/SpatialAutonomousAgentPanel.js',
+    '    setCopy(title, body) {\n        this.titleText.update(title);',
+    '    setCopy(title, body) {\n        this.frostProgress = 0;\n        this.titleText.update(title);',
+    'agent-frost-new-prompt');
+replace('site/src/SpatialAutonomousAgentPanel.js',
+    '    update() {\n        this.primaryButton.updateWorldHit();',
+    '    update(dt = 1 / 60) {\n        const next = Math.min(1, this.frostProgress + Math.max(0, dt) / 0.24);\n        if (next !== this.frostProgress) {\n            this.frostProgress = next;\n            const easing = next * next * (3 - 2 * next);\n            this.shell.material.opacity = THREE.MathUtils.lerp(0.22, 0.70, easing);\n            this.shell.material.color.setRGB(\n                THREE.MathUtils.lerp(0.02, 0.105, easing),\n                THREE.MathUtils.lerp(0.12, 0.265, easing),\n                THREE.MathUtils.lerp(0.22, 0.375, easing));\n        }\n        this.primaryButton.updateWorldHit();',
+    'agent-frost-finite-transition');
+replace('site/src/XRAgentGuidancePresenter.js',
+    '        void dt;\n        void camera;\n        this.panel.update();',
+    '        void camera;\n        this.panel.update(dt);',
+    'agent-delta-frost-step');
+// #endregion
+
 console.log('XR_GUIDANCE_PREVIEW_PASS=' + JSON.stringify(audit));

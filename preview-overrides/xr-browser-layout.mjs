@@ -84,6 +84,13 @@ html[data-jamos-xr-layout="active"] .title[data-jamos-welcome-header] {
 }
 .boot-login-ui[data-welcome-xr="active"] {
   overflow: hidden; overscroll-behavior: none;
+  transform: translate(-50%, 0) scale(1) !important;
+  transform-origin: 50% 0%;
+}
+.boot-login-ui[data-welcome-xr="active"].bios-active {
+  top: var(--boot-bios-center) !important;
+  transform: translate(-50%, -50%) scale(1) !important;
+  transform-origin: 50% 50%;
 }
 .boot-login-ui[data-welcome-xr="active"] > :is(.boot-hello-wrap,.boot-jamos-wrap,.boot-controls-wrap,.boot-stage-wrap) {
   position: absolute; margin: 0; flex: none;
@@ -109,7 +116,7 @@ export function commitXRBrowserWelcome({ snapshot, root, title, hello, helloCont
     root.dataset.welcomeHandheld = 'false';
     Object.assign(root.style, { left: `${bounds.left + bounds.width / 2}px`, top: `${bounds.top}px`,
         width: width + 'px', maxWidth: width + 'px', height: bounds.height + 'px', gap: '0px' });
-    root.style.transform = 'translateX(-50%)';
+    root.style.transform = 'translate(-50%, 0) scale(1)';
     root.style.transformOrigin = '50% 0%';
     root.style.setProperty('--boot-bios-center', `${bounds.top + bounds.height / 2}px`);
     root.style.setProperty('--boot-bios-handoff-offset-y', '0px');

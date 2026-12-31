@@ -54,8 +54,7 @@ replace('site/src/XRGuidanceRuntime.js',
     'target-invalidation-import');
 replace('site/src/XRGuidanceRuntime.js',
     '    buttonHandles = [];\n    visibleWanted = false;',
-    "    buttonHandles = [];\n    interactionBindings = [];\n    farewellActive = false;\n    farewellDissolveRemaining = -1;\n    farewellRevision = 0;\n    guidancePosePosition = new THREE.Vector3();\n    guidancePoseQuaternion = new THREE.Quaternion();\n    guidancePoseOffset = new THREE.Vector3(0, 0, 0.14);
-    guidancePoseOffsetScratch = new THREE.Vector3();\n    visibleWanted = false;",
+    "    buttonHandles = [];\n    interactionBindings = [];\n    farewellActive = false;\n    farewellDissolveRemaining = -1;\n    farewellRevision = 0;\n    guidancePosePosition = new THREE.Vector3();\n    guidancePoseQuaternion = new THREE.Quaternion();\n    guidancePoseOffset = new THREE.Vector3(0, 0, 0.14);\n    guidancePoseOffsetScratch = new THREE.Vector3();\n    visibleWanted = false;",
     'guidance-binding-and-pose-state');
 replace('site/src/XRGuidanceRuntime.js',
     '        this.buttons.set(handle.hit, action);\n        this.buttonHandles.push(handle);\n        attachXRInteractionTarget(handle.hit, {',

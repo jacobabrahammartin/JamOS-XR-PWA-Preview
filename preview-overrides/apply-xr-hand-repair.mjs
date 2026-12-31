@@ -64,10 +64,15 @@ replaceExact(handRenderer,
     '            && Number(handState?.visualPoseEpoch) > 0;\n' +
     '        const loadedRig = entry?.root?.isObject3D === true\n' +
     '            && entry?.boneByJointName?.size === XR_HAND_JOINTS.length;\n' +
-    '        const preparedVoxel = this.voxelMaterializationEnabled === true\n' +
-    '            ? entry?.voxelPresenter?.voxelMesh?.isMesh === true\n' +
-    '            : true;\n' +
-    '        return currentRig && loadedRig && preparedVoxel ? "ready" : "pending";\n' +
+    '        const voxelPresenter = entry?.voxelPresenter;\n' +
+    '        const voxelReady = voxelPresenter?.voxelMesh?.isMesh === true;\n' +
+    '        // A failed prewarm must never leave both hands permanently hidden.\n' +
+    '        // Preserve the authored skinned-hand transition if voxels cannot build.\n' +
+    '        const voxelUnavailable = typeof voxelPresenter?.lastBuildReason === "string"\n' +
+    '            && voxelPresenter.lastBuildReason !== "not-built" && !voxelReady;\n' +
+    '        const presentationReady = this.voxelMaterializationEnabled === true\n' +
+    '            ? voxelReady || voxelUnavailable : true;\n' +
+    '        return currentRig && loadedRig && presentationReady ? "ready" : "pending";\n' +
     '    }\n\n' +
     '    findControllerState(controllerStates, handedness) {');
 
@@ -191,6 +196,11 @@ replaceExact(runtime,
     '    consumeSurfaceProxyActivation(event, nowMs) {\n' +
     '        switch (event?.type) {\n' +
     '            case XR_HAND_SURFACE_PROXY_EVENT.PALM_HELPER_ACTIVATED:\n' +
+    '                // Reuse the existing one-frame reservation rather than\n' +
+    '                // allowing a poke or grab to start during a visibility command.\n' +
+    '                this.reconcileManualPresentationCommandLane(\n' +
+    '                    event.handedness, true, event.atMs ?? nowMs,\n' +
+    '                );\n' +
     '                this.handPresentation.toggleManualVisibility?.(\n' +
     '                    event.handedness, event.atMs ?? nowMs, "manual-palm-helper",\n' +
     '                );\n' +

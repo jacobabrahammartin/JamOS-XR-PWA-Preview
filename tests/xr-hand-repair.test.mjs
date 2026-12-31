@@ -53,6 +53,8 @@ test('entry effect waits for the complete rig, loaded GLB and prepared voxel mes
     assert.equal(renderer.getEntryReadiness(hand), 'ready');
     entry.voxelPresenter.voxelMesh = null;
     assert.equal(renderer.getEntryReadiness(hand), 'pending');
+    entry.voxelPresenter.lastBuildReason = 'source-missing-skinned-attributes';
+    assert.equal(renderer.getEntryReadiness(hand), 'ready');
     entry.voxelPresenter.voxelMesh = { isMesh: true };
     hand.validJoints -= 1;
     assert.equal(renderer.getEntryReadiness(hand), 'pending');
@@ -108,6 +110,7 @@ test('palm and wrist actions retain independent command owners', () => {
     runtime.handPresentation = {
         toggleManualVisibility: (side, atMs, cause) => calls.push(['hand', side, cause]),
     };
+    runtime.reconcileManualPresentationCommandLane = (side, owned) => calls.push(['lease', side, owned]);
     runtime.wristControlPresenter = {
         requestWrist: (side) => calls.push(['wrist', side]),
     };
@@ -117,7 +120,7 @@ test('palm and wrist actions retain independent command owners', () => {
     assert.equal(runtime.consumeSurfaceProxyActivation({
         type: XR_HAND_SURFACE_PROXY_EVENT.LEFT_WRIST_ACTIVATED, wristHandedness: 'left', atMs: 200,
     }, 200), 'wrist-control');
-    assert.deepEqual(calls, [['hand', 'right', 'manual-palm-helper'], ['wrist', 'left']]);
+    assert.deepEqual(calls, [['lease', 'right', true], ['hand', 'right', 'manual-palm-helper'], ['wrist', 'left']]);
 });
 
 test('explicit pointer retraction is accepted before extension finishes', () => {

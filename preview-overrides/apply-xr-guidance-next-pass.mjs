@@ -124,6 +124,14 @@ replace('site/src/main.js',
     '            const guidanceActive = immersive && (tutorialActive || agentActive || accessibilityActive);',
     '            const guidanceActive = immersive && (tutorialActive || agentActive || accessibilityActive || runtime.farewellActive);',
     'farewell-tick-guidance-lifetime');
+replace('site/src/XRGuidanceRuntime.js',
+    '        if (!this.visibleWanted) {\n            this.overlayKind = \'none\';',
+    '        if (!this.visibleWanted) {\n            this.farewellRevision += 1;\n            this.farewellActive = false;\n            this.farewellDissolveRemaining = -1;\n            this.ttsOrb.orb.scale.setScalar(1);\n            this.overlayKind = \'none\';',
+    'farewell-session-cleanup');
+replace('site/src/XRGuidanceRuntime.js',
+    '        this.tutorialActive = !!active;\n        if (!this.tutorialActive) {',
+    '        this.tutorialActive = !!active;\n        if (this.tutorialActive) {\n            this.farewellRevision += 1;\n            this.farewellActive = false;\n            this.farewellDissolveRemaining = -1;\n            this.ttsOrb.orb.scale.setScalar(1);\n        }\n        if (!this.tutorialActive) {',
+    'farewell-rearm-on-new-tutorial');
 // #endregion
 
 // #region Existing authored Settings mode controls; preserve other settings intents
@@ -135,6 +143,10 @@ replace('site/src/xr/presenters/XRSettingsAccessibilityAuthoredPresenter.js',
     "nodeName: 'XR_settings_panel__Row02_Autonomous_Mode__Toggle', initialToggleValue: true",
     "nodeName: 'XR_settings_panel__Row02_Autonomous_Mode__Toggle', initialToggleValue: false",
     'agent-toggle-default-off');
+replace('site/src/main.js',
+    "    const accepted = await presenter.requestOpen(token);\n    if (accepted && panelKind === 'settings')\n        syncXRDeveloperModeControlPreviews(false);",
+    "    const accepted = await presenter.requestOpen(token);\n    if (accepted && panelKind === 'settings') {\n        syncXRDeveloperModeControlPreviews(false);\n        presenter.setControlPreviewValue('settings', 'tutorial-mode', desiredExperienceMode === 'tutorial', false);\n        presenter.setControlPreviewValue('settings', 'autonomous-mode', desiredExperienceMode === 'automated', false);\n    }",
+    'settings-toggles-reconcile-on-open');
 replace('site/src/main.js',
     "            if (intent.panelKind === 'accessibility' && intent.controlType === 'toggle') {",
     "            if (intent.panelKind === 'settings' && intent.controlType === 'toggle'\n                && (intent.controlId === 'tutorial-mode' || intent.controlId === 'autonomous-mode')) {\n                const previousMode = desiredExperienceMode;\n                const nextMode = intent.toggleValue\n                    ? (intent.controlId === 'tutorial-mode' ? 'tutorial' : 'automated') : 'off';\n                applyExplicitExperienceMode(nextMode, 'authored-settings-mode-toggle', {\n                    source: 'XRSettingsAccessibilityAuthoredPresenter', xrNativeMeshPanel: true,\n                });\n                xrSettingsAccessibilityPresenter?.setControlPreviewValue('settings', 'tutorial-mode', nextMode === 'tutorial', true);\n                xrSettingsAccessibilityPresenter?.setControlPreviewValue('settings', 'autonomous-mode', nextMode === 'automated', true);\n                if (previousMode === 'tutorial' && nextMode === 'off') {\n                    ensureXRGuidanceRuntime().beginTutorialFarewell(() =>\n                        ensureXRVoiceSessionCoordinator().speak('system',\n                            'I hope I have been helpful. Enjoy exploring Jam OS XR.', { priority: 'system' }));\n                    pass69123WakeXRPresenters(['guidance-presenter'], 'guidance-state', 'tutorial-settings-curtain-call');\n                    pass69123ReconcilePresenterActivities('guidance-state', 'tutorial-settings-curtain-call');\n                }\n            }\n            if (intent.panelKind === 'accessibility' && intent.controlType === 'toggle') {",

@@ -58,7 +58,7 @@ replace('site/src/XRGuidanceRuntime.js',
     'guidance-binding-and-pose-state');
 replace('site/src/XRGuidanceRuntime.js',
     '        this.buttons.set(handle.hit, action);\n        this.buttonHandles.push(handle);\n        attachXRInteractionTarget(handle.hit, {',
-    '        this.buttons.set(handle.hit, action);\n        this.buttonHandles.push(handle);\n        const family = handle.root.parent === this.tutorialManager.guide ? "tutorial"\n            : handle.root.parent === this.agent.presenter.panel ? "agent" : "voice";\n        this.interactionBindings.push({ handle, family });\n        handle.hit.userData.jamosXRInputActive = false;\n        attachXRInteractionTarget(handle.hit, {',
+    '        this.buttons.set(handle.hit, action);\n        this.buttonHandles.push(handle);\n        const family = handle.root.parent === this.tutorialManager?.guide ? "tutorial"\n            : handle.root.parent === this.agent?.presenter?.panel ? "agent" : "voice";\n        (this.interactionBindings ??= []).push({ handle, family });\n        handle.hit.userData.jamosXRInputActive = this.tutorialManager ? false : true;\n        attachXRInteractionTarget(handle.hit, {',
     'guidance-target-family');
 replace('site/src/XRGuidanceRuntime.js',
     '            kind: "guidance-button",\n            object: handle.hit,',

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as THREE from '../../source/node_modules/three/build/three.core.js';
+import { createRequire } from 'node:module';
+const requireFromSource = createRequire(new URL('../../source/package.json', import.meta.url));
+const THREE = requireFromSource('three');
 
 const read = (file) => readFileSync('source/site/src/' + file,'utf8');
 

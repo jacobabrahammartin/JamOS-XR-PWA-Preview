@@ -73,6 +73,8 @@ jobs:
           git -C source apply --check ../preview/preview-overrides/xr-hand-live-pose.patch
           git -C source apply ../preview/preview-overrides/xr-hand-live-pose.patch
           node preview/preview-overrides/apply-xr-hand-repair.mjs source
+          node preview/preview-overrides/apply-xr-wrist-mode-bridge.mjs source
+          node --check source/site/src/XRSessionManager.js
           node --check source/site/src/xr/input/XRInputSourceRegistry.js
           node --check source/site/src/XRInputRaycaster.js
           node --check source/site/src/xr/hands/XRHandJointSampler.js

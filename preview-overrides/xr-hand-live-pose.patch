@@ -584,6 +584,7 @@ index 0000000..2426503
 +    unsubscribe();
 +    presenter.dispose();
 +});
++
 diff --git a/site/src/xr/hands/XRControllerHandGraspSolver.js b/site/src/xr/hands/XRControllerHandGraspSolver.js
 index dd4baf8..cb43609 100644
 --- a/site/src/xr/hands/XRControllerHandGraspSolver.js

@@ -101,6 +101,8 @@ replaceOnce('        const commitWelcomeScreenLayout = (snapshot) => {\n        
                 return true;
             }
             const bootLayout = getBootLayout(snapshot);`);
+replaceOnce('            requestAnimationFrame(() => {\n                requestAnimationFrame(() => {\n                    this.loginContainer?.classList.add("visible");\n                });\n            });',
+    '            requestAnimationFrame(() => {\n                requestAnimationFrame(() => {\n                    try {\n                        const initialWelcomeSnapshot = readJamOSViewport();\n                        if (initialWelcomeSnapshot.policy === VIEWPORT_POLICY.XR_BROWSER && !booted) {\n                            xrWelcomePlan = commitXRBrowserWelcome({ snapshot: initialWelcomeSnapshot, root: this.loginContainer,\n                                title: titleEl, hello: helloWrap, helloContent: helloHeaderContent,\n                                logo: jamosWrap, logoHost, controls: controlsWrap, stage: stageWrap,\n                                ripple, helloFx: helloWelcomeFx, logoFx, biosPresenter,\n                                visualViewport: window.visualViewport, artworkAspect: welcomeHeaderAspect });\n                            biosDiagnostics.xrBrowserLayout = xrWelcomePlan;\n                        }\n                    }\n                    catch { }\n                    this.loginContainer?.classList.add("visible");\n                });\n            });');
 replaceOnce('        this.validatePromptViewport = snapshot => snapshot.policy === VIEWPORT_POLICY.HANDHELD_LANDSCAPE\n            && this.loginContainer && !booted ? validateBootPrompt(snapshot, this.loginContainer) : "valid";',
     `        this.validatePromptViewport = snapshot => {
             if (!this.loginContainer || booted) return "valid";
@@ -110,6 +112,10 @@ replaceOnce('        this.validatePromptViewport = snapshot => snapshot.policy =
             return snapshot.policy === VIEWPORT_POLICY.HANDHELD_LANDSCAPE
                 ? validateBootPrompt(snapshot, this.loginContainer) : "valid";
         };`);
+replaceOnce('        }\n        try {\n            applyResolvedXRLayoutSnapshot();\n        }\n        catch { }\n        ensureZenithExpanders(r);',
+    '        }\n        if (isXRBrowserWebSurfacePolicyActive() && !xrModeGate.isXR() && rail?.length) {\n            try {\n                commitXRBrowserCardAnchorNow("rail-construction");\n            }\n            catch { }\n        }\n        try {\n            applyResolvedXRLayoutSnapshot();\n        }\n        catch { }\n        ensureZenithExpanders(r);');
+replaceOnce('function syncBrowserRouteAnchors() {\n    const commit = usesBrowserVerticalLayout() ? requestWebPresentation : restoreLegacyRouteAnchors;\n    commit();\n}',
+    'function commitXRBrowserCardAnchorNow(reason = "xr-browser-card-anchor") {\n    if (!isXRBrowserWebSurfacePolicyActive() || xrModeGate.isXR() || !rail?.length) return false;\n    const snapshot = getWebLayoutViewport();\n    commitWebCardAnchor(snapshot);\n    rail.object3d.position.y = scrollState.currentWorldY = scrollState.targetWorldY;\n    return true;\n}\n\nfunction syncBrowserRouteAnchors() {\n    if (commitXRBrowserCardAnchorNow("route-anchor")) return;\n    const commit = usesBrowserVerticalLayout() ? requestWebPresentation : restoreLegacyRouteAnchors;\n    commit();\n}');
 replaceOnce('window.__JAMOS_VIEWPORT_REPORT__ = () => ({ ...viewportCoordinator.report,',
     'installXRBrowserLayout({ request: requestWebPresentation, active: isXRBrowserWebFlatSurfaceActive });\nwindow.__JAMOS_VIEWPORT_REPORT__ = () => ({ ...viewportCoordinator.report,');
 // Resolve all anchors before writing either output.

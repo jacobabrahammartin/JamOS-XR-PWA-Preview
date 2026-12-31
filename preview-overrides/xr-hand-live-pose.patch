@@ -1,0 +1,872 @@
+diff --git a/site/src/JamOSXRAdapter.js b/site/src/JamOSXRAdapter.js
+--- a/site/src/JamOSXRAdapter.js
++++ b/site/src/JamOSXRAdapter.js
+@@ -313,6 +313,7 @@ export class JamOSXRAdapter {
+         // XRSessionManager reports a real immersive session.
+         this.immersiveHandRuntime = null;
+         this.immersiveHandRuntimeLoadRevision = 0;
++        this.wristModeTransitionPromise = null;
+         this.pendingHandPresentationEntry = Object.freeze({ policy: 'scene-entry', expiresAtMs: 0 });
+         try {
+             const handoffListener = (event) => {
+@@ -1402,6 +1403,13 @@ export class JamOSXRAdapter {
+                         isBackAvailable: () => this.opts.isImmersiveRailGestureBackAvailable?.() === true,
+                         performBack: (reason) => this.opts.performImmersiveRailGestureBack?.(reason),
+                     },
++                    wristControlContext: {
++                        getCurrentMode: () => {
++                            const mode = String(this.opts.modeGate?.getMode?.() ?? '');
++                            return mode === 'xr-ar' ? 'ar' : mode === 'xr-vr' ? 'vr' : null;
++                        },
++                        onModeSelected: (detail) => this.handleWristModeSelection(detail),
++                    },
+                     entryMaterializationPolicy,
+                 });
+                 runtime.start(session);
+@@ -1412,6 +1420,32 @@ export class JamOSXRAdapter {
+                 try { console.error("[JamOS XR] immersive hand runtime failed to load", error); } catch { }
+             });
+     }
++    handleWristModeSelection(detail = {}) {
++        const requestedMode = detail?.requestedMode === 'ar' || detail?.requestedMode === 'vr'
++            ? detail.requestedMode
++            : null;
++        const currentMode = this.opts.modeGate?.getMode?.() === 'xr-ar'
++            ? 'ar'
++            : this.opts.modeGate?.getMode?.() === 'xr-vr'
++                ? 'vr'
++                : null;
++        if (!requestedMode || !this.sessionManager?.isActive?.() || requestedMode === currentMode)
++            return Promise.resolve(false);
++        if (this.wristModeTransitionPromise)
++            return this.wristModeTransitionPromise;
++
++        this.wristModeTransitionPromise = (async () => {
++            await this.exit();
++            await this.enter(requestedMode);
++            return true;
++        })().catch((error) => {
++            this.reportPanelIncident?.('XR wrist AR/VR mode switch failed', error);
++            return false;
++        }).finally(() => {
++            this.wristModeTransitionPromise = null;
++        });
++        return this.wristModeTransitionPromise;
++    }
+     stopImmersiveHandRuntime(reason = "immersive-runtime-stop") {
+         ++this.immersiveHandRuntimeLoadRevision;
+         try {
+diff --git a/tests/xr-wrist-mode-switch.test.mjs b/tests/xr-wrist-mode-switch.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/tests/xr-wrist-mode-switch.test.mjs
+@@ -0,0 +1,40 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { JamOSXRAdapter } from '../site/src/JamOSXRAdapter.js';
++
++test('wrist AR/VR selection performs one serialized immersive handoff', async () => {
++    const calls = [];
++    const adapter = Object.create(JamOSXRAdapter.prototype);
++    Object.assign(adapter, {
++        opts: { modeGate: { getMode: () => 'xr-vr' } },
++        sessionManager: { isActive: () => true },
++        exit: async () => calls.push('exit'),
++        enter: async (mode) => calls.push(`enter:${mode}`),
++        reportPanelIncident: () => calls.push('incident'),
++        wristModeTransitionPromise: null,
++    });
++
++    const first = adapter.handleWristModeSelection({ requestedMode: 'ar' });
++    const second = adapter.handleWristModeSelection({ requestedMode: 'ar' });
++    assert.equal(first, second);
++    assert.equal(await first, true);
++    assert.deepEqual(calls, ['exit', 'enter:ar']);
++    assert.equal(adapter.wristModeTransitionPromise, null);
++});
++
++test('wrist selection does not restart the current mode or an ended session', async () => {
++    const calls = [];
++    const adapter = Object.create(JamOSXRAdapter.prototype);
++    Object.assign(adapter, {
++        opts: { modeGate: { getMode: () => 'xr-vr' } },
++        sessionManager: { isActive: () => true },
++        exit: async () => calls.push('exit'),
++        enter: async (mode) => calls.push(`enter:${mode}`),
++        wristModeTransitionPromise: null,
++    });
++
++    assert.equal(await adapter.handleWristModeSelection({ requestedMode: 'vr' }), false);
++    adapter.sessionManager.isActive = () => false;
++    assert.equal(await adapter.handleWristModeSelection({ requestedMode: 'ar' }), false);
++    assert.deepEqual(calls, []);
++});
+diff --git a/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js b/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js
+index e9c0215..70e1e98 100644
+--- a/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js
++++ b/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js
+@@ -392,6 +392,7 @@ export class XRImmersiveHandRuntimeAuthority {
+             surfaceProxyRig: this.handSurfaceProxyRig,
+             onModeSelected: wristControlContext.onModeSelected ?? wristControlContext.onARVRAction,
+             getCurrentMode: wristControlContext.getCurrentMode,
++            getControllerAnchor: (handedness) => this.getControllerWristAnchor(handedness),
+         });
+         this.surfaceProxyEvents = [];
+         this.manualSprawlContactDebug = this.createManualSprawlContactDebug(scene);
+@@ -534,6 +535,29 @@ export class XRImmersiveHandRuntimeAuthority {
+             ?.state ?? "unknown";
+     }
+ 
++    getControllerWristAnchor(handedness) {
++        const controller = this.input?.getControllerStates?.()
++            ?.find?.((entry) => entry?.handedness === handedness) ?? null;
++        if (!controller
++            || controller.sourcePresent !== true
++            || controller.gripPosePhase !== "tracked")
++            return null;
++        return controller.graspFrame?.isObject3D
++            ? controller.graspFrame
++            : controller.gripGroup?.isObject3D
++                ? controller.gripGroup
++                : null;
++    }
++
++    processControllerWristCommands(controllerStates, nowMs) {
++        for (let i = 0; i < controllerStates.length; i++) {
++            const controller = controllerStates[i];
++            if (controller?.connected !== true || controller?.auxSecondaryJustPressed !== true)
++                continue;
++            this.wristControlPresenter.requestController?.(controller.handedness, nowMs);
++        }
++    }
++
+     reconcileControllerPhysicalPresentation(nowMs) {
+         for (const handedness of ["left", "right"]) {
+             const physicalState = this.getControllerPhysicalState(handedness);
+@@ -1008,6 +1032,13 @@ export class XRImmersiveHandRuntimeAuthority {
+         const hands = this.sampler.getStates();
+         const controllerStates = this.input?.getControllerStates?.() ?? [];
+ 
++        // Quest maps the secondary auxiliary button to Y on the left controller
++        // and B on the right controller. XRInputRaycaster already resolves and
++        // debounces that button as auxSecondaryJustPressed, so the wrist system
++        // consumes a semantic edge rather than raw gamepad indices. This keeps
++        // controller summoning independent from hand ownership and hand meshes.
++        this.processControllerWristCommands(controllerStates, nowMs);
++
+         // PASS69.514 — resolve fresh controller/hand physical relationship before
+         // ownership. This observation does not mutate the holographic skeleton.
+         this.holographicHands.observeControllerRelationships?.(hands, controllerStates, nowMs);
+diff --git a/site/src/xr/hands/XRWristControlPresenter.js b/site/src/xr/hands/XRWristControlPresenter.js
+index 6ee773a..0dd9d50 100644
+--- a/site/src/xr/hands/XRWristControlPresenter.js
++++ b/site/src/xr/hands/XRWristControlPresenter.js
+@@ -30,9 +30,28 @@ export const XR_WRIST_HOST_STATE = Object.freeze({
+     UNAVAILABLE: 'unavailable',
+     LEFT_HAND_CURRENT: 'left-hand-current',
+     RIGHT_HAND_CURRENT: 'right-hand-current',
++    LEFT_CONTROLLER_CURRENT: 'left-controller-current',
++    RIGHT_CONTROLLER_CURRENT: 'right-controller-current',
+ });
+ 
+ const SIDES = Object.freeze(['left', 'right']);
++const HOST_KINDS = Object.freeze(['hand', 'controller']);
++const HOST_STATE_BY_SIDE_AND_KIND = Object.freeze({
++    left: Object.freeze({
++        hand: XR_WRIST_HOST_STATE.LEFT_HAND_CURRENT,
++        controller: XR_WRIST_HOST_STATE.LEFT_CONTROLLER_CURRENT,
++    }),
++    right: Object.freeze({
++        hand: XR_WRIST_HOST_STATE.RIGHT_HAND_CURRENT,
++        controller: XR_WRIST_HOST_STATE.RIGHT_CONTROLLER_CURRENT,
++    }),
++});
++
++// The WebXR grip frame is the controller's authored grasp-space origin. The
++// bangle receives a dedicated child anchor below that origin so its position is
++// stable without modifying the controller model, hand embodiment, or orb.
++export const XR_WRIST_CONTROLLER_ANCHOR_OFFSET = Object.freeze([0, -0.055, 0]);
++export const XR_WRIST_MATERIALIZATION_STATE_EVENT = 'jamos:xr-wrist-materialization-state';
+ 
+ // The PASS69.496.2 XRWristPoseResolver used a wrist-center root whose local Z
+ // followed wrist->middle-metacarpal, local X followed index->pinky, and local Y
+@@ -113,16 +132,21 @@ function buildPresenterRoot() {
+ }
+ 
+ export class XRWristControlPresenter {
+-    constructor({ scene, surfaceProxyRig, onModeSelected = null, getCurrentMode = null } = {}) {
++    constructor({ scene, surfaceProxyRig, onModeSelected = null, getCurrentMode = null, getControllerAnchor = null } = {}) {
+         this.scene = scene ?? null;
+         this.surfaceProxyRig = surfaceProxyRig ?? null;
+         this.onModeSelected = typeof onModeSelected === 'function' ? onModeSelected : null;
+         this.getCurrentMode = typeof getCurrentMode === 'function' ? getCurrentMode : () => null;
++        this.getControllerAnchor = typeof getControllerAnchor === 'function' ? getControllerAnchor : () => null;
+         this.root = buildPresenterRoot();
+         this.scene?.add?.(this.root);
+         this.state = XR_WRIST_CONTROL_PRESENTATION_STATE.DEMATERIALIZED;
+         this.stateEnteredAtMs = 0;
+         this.boundHandedness = null;
++        this.boundHostKind = null;
++        this.pendingHostKind = null;
++        this.controllerAnchorRoots = new Map();
++        this.materializationListeners = new Set();
+         this.anchorAvailability = XR_SURFACE_PROXY_STATE.UNRESOLVED;
+         this.hostState = XR_WRIST_HOST_STATE.UNAVAILABLE;
+ 
+@@ -135,18 +159,37 @@ export class XRWristControlPresenter {
+     }
+ 
+     requestWrist(handedness, nowMs = performance.now()) {
+-        if (!SIDES.includes(handedness) || !this.isHostAvailable(handedness))
++        return this.requestHost(handedness, 'hand', nowMs);
++    }
++
++    requestController(handedness, nowMs = performance.now()) {
++        return this.requestHost(handedness, 'controller', nowMs);
++    }
++
++    requestHost(handedness, hostKind, nowMs = performance.now()) {
++        if (!SIDES.includes(handedness) || !HOST_KINDS.includes(hostKind) || !this.isHostAvailable(handedness, hostKind))
+             return this.state;
+         const event = ACTIVATION_EVENT[handedness];
+         const next = ACTIVATION_TRANSITIONS[this.state]?.[event] ?? null;
++        const currentSide = STATE_SIDE[this.state] ?? this.boundHandedness;
++
++        if (currentSide === handedness && this.boundHostKind !== hostKind) {
++            this.bindToHost(handedness, hostKind);
++            this.pendingHostKind = null;
++            return this.state;
++        }
++
+         if (!next)
+             return this.state;
+ 
+         if (this.state === XR_WRIST_CONTROL_PRESENTATION_STATE.DEMATERIALIZED) {
+-            if (!this.bindToWrist(handedness))
++            if (!this.bindToHost(handedness, hostKind))
+                 return this.state;
+             this.presentation.requestMaterialize(handedness, nowMs);
+         }
++        else {
++            this.pendingHostKind = hostKind;
++        }
+         this.enterState(next, nowMs, `wrist-activation:${handedness}`);
+         return this.state;
+     }
+@@ -157,10 +200,54 @@ export class XRWristControlPresenter {
+         this.state = nextState;
+         this.stateEnteredAtMs = Number(nowMs) || 0;
+         this.root.userData.jamosXRWristControlStateReason = String(reason);
++        this.emitMaterializationState(reason);
+         return this.state;
+     }
+ 
+-    isHostAvailable(handedness) {
++    subscribeMaterializationState(listener) {
++        if (typeof listener !== 'function')
++            return () => { };
++        this.materializationListeners.add(listener);
++        return () => this.materializationListeners.delete(listener);
++    }
++
++    getMaterializationState() {
++        const activeSide = STATE_SIDE[this.state] ?? this.boundHandedness;
++        return Object.freeze({
++            left: activeSide === 'left' && this.state !== XR_WRIST_CONTROL_PRESENTATION_STATE.DEMATERIALIZED,
++            right: activeSide === 'right' && this.state !== XR_WRIST_CONTROL_PRESENTATION_STATE.DEMATERIALIZED,
++            handedness: activeSide,
++            state: this.state,
++            hostKind: this.boundHostKind,
++            hostState: this.hostState,
++        });
++    }
++
++    emitMaterializationState(reason = 'state-change') {
++        const detail = Object.freeze({
++            ...this.getMaterializationState(),
++            reason: String(reason),
++        });
++        for (const listener of Array.from(this.materializationListeners)) {
++            try {
++                listener(detail);
++            }
++            catch { }
++        }
++        try {
++            globalThis.dispatchEvent?.(new CustomEvent(XR_WRIST_MATERIALIZATION_STATE_EVENT, { detail }));
++        }
++        catch { }
++        return detail;
++    }
++
++    isHostAvailable(handedness, hostKind = 'hand') {
++        return hostKind === 'controller'
++            ? this.isControllerHostAvailable(handedness)
++            : this.isHandHostAvailable(handedness);
++    }
++
++    isHandHostAvailable(handedness) {
+         const sideRig = this.surfaceProxyRig?.getSideRig?.(handedness) ?? null;
+         const wristState = this.surfaceProxyRig?.getProxyState?.(
+             handedness,
+@@ -171,22 +258,81 @@ export class XRWristControlPresenter {
+             && wristState === XR_SURFACE_PROXY_STATE.CURRENT;
+     }
+ 
+-    bindToWrist(handedness) {
++    isControllerHostAvailable(handedness) {
++        const anchor = this.getControllerAnchor?.(handedness) ?? null;
++        return !!anchor?.isObject3D;
++    }
++
++    resolveControllerAnchor(handedness) {
++        const host = this.getControllerAnchor?.(handedness) ?? null;
++        if (!host?.isObject3D)
++            return null;
++
++        let anchor = this.controllerAnchorRoots.get(handedness) ?? null;
++        if (!anchor) {
++            anchor = new THREE.Group();
++            anchor.name = `JamOSXRWristControllerAnchor:${handedness}`;
++            anchor.userData = {
++                ...(anchor.userData ?? {}),
++                jamosXRWristControllerAnchor: true,
++                jamosXRInputPresentation: true,
++                jamosXRSpatialAtmosphereExempt: true,
++                ignoreXRRaycast: true,
++            };
++            this.controllerAnchorRoots.set(handedness, anchor);
++        }
++
++        if (anchor.parent !== host)
++            host.add(anchor);
++        anchor.position.fromArray(XR_WRIST_CONTROLLER_ANCHOR_OFFSET);
++        anchor.quaternion.identity();
++        anchor.scale.set(1, 1, 1);
++        anchor.updateMatrix();
++        anchor.updateMatrixWorld(true);
++        return anchor;
++    }
++
++    resolveHandAnchor(handedness) {
+         const sideRig = this.surfaceProxyRig?.getSideRig?.(handedness) ?? null;
+-        const anchor = sideRig?.root ?? null;
+-        if (!anchor || !this.isHostAvailable(handedness))
++        return sideRig?.root ?? null;
++    }
++
++    resolveHostAnchor(handedness, hostKind) {
++        return hostKind === 'controller'
++            ? this.resolveControllerAnchor(handedness)
++            : this.resolveHandAnchor(handedness);
++    }
++
++    getHostState(handedness, hostKind) {
++        return HOST_STATE_BY_SIDE_AND_KIND[handedness]?.[hostKind] ?? XR_WRIST_HOST_STATE.UNAVAILABLE;
++    }
++
++    bindToWrist(handedness) {
++        return this.bindToHost(handedness, 'hand');
++    }
++
++    bindToController(handedness) {
++        return this.bindToHost(handedness, 'controller');
++    }
++
++    bindToHost(handedness, hostKind) {
++        if (!this.isHostAvailable(handedness, hostKind))
++            return false;
++        const anchor = this.resolveHostAnchor(handedness, hostKind);
++        if (!anchor)
+             return false;
+ 
+         // The canonical ring is centered on the nonvisual wrist root. The inner-
+         // wrist functional press surface still owns summon activation, but the ring
+         // itself must encircle the wrist center rather than sit on the surface patch.
++        this.root.removeFromParent?.();
+         anchor.add(this.root);
+         this.boundHandedness = handedness;
+-        this.hostState = handedness === 'left'
+-            ? XR_WRIST_HOST_STATE.LEFT_HAND_CURRENT
+-            : XR_WRIST_HOST_STATE.RIGHT_HAND_CURRENT;
++        this.boundHostKind = hostKind;
++        this.hostState = this.getHostState(handedness, hostKind);
++        this.emitMaterializationState('host-bound');
+         const pose = XR_WRIST_PRESENTATION_POSE[handedness];
+-        this.root.position.fromArray(pose.position);
++        this.root.position.fromArray(hostKind === 'controller' ? [0, 0, 0] : pose.position);
+         this.root.quaternion.fromArray(pose.quaternion).normalize();
+         this.root.scale.fromArray(pose.scale);
+         this.presentation.setBoundHandedness?.(handedness);
+@@ -200,18 +346,15 @@ export class XRWristControlPresenter {
+         const now = Number(nowMs) || performance.now();
+         const currentSide = STATE_SIDE[this.state] ?? this.boundHandedness;
+         this.anchorAvailability = currentSide
+-            ? this.surfaceProxyRig?.getProxyState?.(
+-                currentSide,
+-                XR_HAND_SURFACE_PROXY_KIND.INNER_WRIST,
+-            ) ?? XR_SURFACE_PROXY_STATE.UNRESOLVED
++            ? this.getHostAvailabilityState(currentSide, this.boundHostKind)
+             : XR_SURFACE_PROXY_STATE.UNRESOLVED;
+ 
+         this.presentation.update(now);
+ 
+-        // PASS69.520 — a wrist UI may exist only while its bound limb is a
+-        // current hand-owned anatomical host. Controller takeover or source loss
+-        // withdraws the presenter; it may finish its dismissal while hidden, then
+-        // detaches so no stale world-space wrist can survive the ownership handoff.
++        // PASS69.520 — a wrist UI may exist only while its bound host remains
++        // current. Hand and controller hosts are intentionally independent; a
++        // controller loss cannot reinterpret the bangle as a hand mesh, and a
++        // hand ownership change cannot leave a stale controller bangle behind.
+         if (currentSide && this.anchorAvailability !== XR_SURFACE_PROXY_STATE.CURRENT) {
+             this.hostState = XR_WRIST_HOST_STATE.UNAVAILABLE;
+             this.presentation.setHostAvailable?.(false);
+@@ -225,6 +368,7 @@ export class XRWristControlPresenter {
+                     `wrist-host-unavailable:${currentSide}:${this.anchorAvailability}`,
+                 );
+                 this.boundHandedness = null;
++                this.boundHostKind = null;
+                 this.root.removeFromParent?.();
+                 this.scene?.add?.(this.root);
+             }
+@@ -264,10 +408,12 @@ export class XRWristControlPresenter {
+                     this.presentation.requestDismiss(now);
+                 if (this.presentation.isDormant()) {
+                     this.root.visible = false;
+-                    if (!this.bindToWrist(target)) {
++                    const targetHostKind = this.pendingHostKind ?? 'hand';
++                    if (!this.bindToHost(target, targetHostKind)) {
+                         this.syncVisibility();
+                         return this.state;
+                     }
++                    this.pendingHostKind = null;
+                     this.presentation.requestMaterialize(target, now);
+                     this.enterState(MATERIALIZING_STATE[target], now, `canonical-4962-transfer-rebound-invisible:${target}`);
+                 }
+@@ -286,6 +432,12 @@ export class XRWristControlPresenter {
+         this.root.visible = hasCurrentAnchor && !this.presentation.isDormant();
+     }
+ 
++    getHostAvailabilityState(handedness, hostKind) {
++        return this.isHostAvailable(handedness, hostKind)
++            ? XR_SURFACE_PROXY_STATE.CURRENT
++            : XR_SURFACE_PROXY_STATE.UNRESOLVED;
++    }
++
+     isInteractive() {
+         return this.anchorAvailability === XR_SURFACE_PROXY_STATE.CURRENT
+             && this.presentation.isPresented()
+@@ -298,8 +450,11 @@ export class XRWristControlPresenter {
+         this.enterState(XR_WRIST_CONTROL_PRESENTATION_STATE.DEMATERIALIZED, nowMs, 'explicit-dematerialize');
+         this.root.visible = false;
+         this.boundHandedness = null;
++        this.boundHostKind = null;
++        this.pendingHostKind = null;
+         this.hostState = XR_WRIST_HOST_STATE.UNAVAILABLE;
+         this.presentation.setHostAvailable?.(false);
++        this.emitMaterializationState('explicit-dematerialize');
+         this.root.removeFromParent?.();
+         this.scene?.add?.(this.root);
+     }
+@@ -309,6 +464,8 @@ export class XRWristControlPresenter {
+             state: this.state,
+             stateEnteredAtMs: this.stateEnteredAtMs,
+             boundHandedness: this.boundHandedness,
++            boundHostKind: this.boundHostKind,
++            pendingHostKind: this.pendingHostKind,
+             anchorAvailability: this.anchorAvailability,
+             hostState: this.hostState,
+             interactive: this.isInteractive(),
+@@ -324,6 +481,10 @@ export class XRWristControlPresenter {
+     dispose() {
+         this.presentation.dispose?.();
+         this.root.removeFromParent?.();
++        for (const anchor of this.controllerAnchorRoots.values())
++            anchor.removeFromParent?.();
++        this.controllerAnchorRoots.clear();
++        this.materializationListeners.clear();
+         this.root.clear?.();
+     }
+ }
+diff --git a/tests/xr-wrist-controller-anchor.test.mjs b/tests/xr-wrist-controller-anchor.test.mjs
+new file mode 100644
+index 0000000..2426503
+--- /dev/null
++++ b/tests/xr-wrist-controller-anchor.test.mjs
+@@ -0,0 +1,90 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import * as THREE from 'three';
++import {
++    XRWristControlPresenter,
++    XR_WRIST_CONTROL_PRESENTATION_STATE,
++    XR_WRIST_HOST_STATE,
++} from '../site/src/xr/hands/XRWristControlPresenter.js';
++import { XR_SURFACE_PROXY_STATE } from '../site/src/xr/hands/XRHandSurfaceProxyRig.js';
++
++function createHarness() {
++    const scene = new THREE.Scene();
++    const handRoots = {
++        left: new THREE.Group(),
++        right: new THREE.Group(),
++    };
++    const controllerRoots = {
++        left: new THREE.Group(),
++        right: new THREE.Group(),
++    };
++    const surfaceProxyRig = {
++        getSideRig: (handedness) => ({ root: handRoots[handedness] }),
++        getProxyState: () => XR_SURFACE_PROXY_STATE.CURRENT,
++    };
++    const presenter = new XRWristControlPresenter({
++        scene,
++        surfaceProxyRig,
++        getControllerAnchor: (handedness) => controllerRoots[handedness],
++    });
++    return { presenter, handRoots, controllerRoots };
++}
++
++test('controller wrist host materializes without a hand proxy', () => {
++    const { presenter, controllerRoots } = createHarness();
++
++    presenter.requestController('left', 10);
++
++    const diagnostics = presenter.getDiagnostics();
++    assert.equal(diagnostics.state, XR_WRIST_CONTROL_PRESENTATION_STATE.MATERIALIZING_LEFT);
++    assert.equal(diagnostics.boundHandedness, 'left');
++    assert.equal(diagnostics.boundHostKind, 'controller');
++    assert.equal(diagnostics.hostState, XR_WRIST_HOST_STATE.LEFT_CONTROLLER_CURRENT);
++    assert.equal(presenter.root.parent?.parent, controllerRoots.left);
++    presenter.dispose();
++});
++
++test('the same bangle owner can rebind from controller grasp space to hand wrist space', () => {
++    const { presenter, handRoots } = createHarness();
++
++    presenter.requestController('left', 10);
++    presenter.requestWrist('left', 20);
++
++    const diagnostics = presenter.getDiagnostics();
++    assert.equal(diagnostics.state, XR_WRIST_CONTROL_PRESENTATION_STATE.MATERIALIZING_LEFT);
++    assert.equal(diagnostics.boundHostKind, 'hand');
++    assert.equal(diagnostics.hostState, XR_WRIST_HOST_STATE.LEFT_HAND_CURRENT);
++    assert.equal(presenter.root.parent, handRoots.left);
++    presenter.dispose();
++});
++
++test('controller transfer keeps one active owner and records the pending controller host', () => {
++    const { presenter, controllerRoots } = createHarness();
++
++    presenter.requestController('left', 10);
++    presenter.requestController('right', 20);
++
++    const diagnostics = presenter.getDiagnostics();
++    assert.equal(diagnostics.state, XR_WRIST_CONTROL_PRESENTATION_STATE.TRANSFERRING_LEFT_TO_RIGHT);
++    assert.equal(diagnostics.boundHostKind, 'controller');
++    assert.equal(diagnostics.pendingHostKind, 'controller');
++    assert.equal(presenter.root.parent?.parent, controllerRoots.left);
++    presenter.dispose();
++});
++
++test('materialization state is observable without coupling listeners to hand tracking', () => {
++    const { presenter } = createHarness();
++    const states = [];
++    const unsubscribe = presenter.subscribeMaterializationState((detail) => states.push(detail));
++
++    presenter.requestController('right', 10);
++
++    assert.equal(states.at(-1)?.right, true);
++    assert.equal(states.at(-1)?.left, false);
++    assert.equal(states.at(-1)?.hostKind, 'controller');
++    presenter.dematerialize(20);
++    assert.equal(states.at(-1)?.right, false);
++    unsubscribe();
++    presenter.dispose();
++});
+diff --git a/site/src/xr/hands/XRControllerHandGraspSolver.js b/site/src/xr/hands/XRControllerHandGraspSolver.js
+index dd4baf8..cb43609 100644
+--- a/site/src/xr/hands/XRControllerHandGraspSolver.js
++++ b/site/src/xr/hands/XRControllerHandGraspSolver.js
+@@ -216,12 +216,6 @@ const BRIDGE_MAX_ROTATION_RADIANS_PER_SECOND = 18.0;
+ const BRIDGE_SETTLE_TRANSLATION_METERS = 0.0015;
+ const BRIDGE_SETTLE_ROTATION_RADIANS = THREE.MathUtils.degToRad(2.5);
+ 
+-// Existing live-return continuity remains bounded from the last rendered pose.
+-const LIVE_JOINT_MAX_TRANSLATION_METERS_PER_SECOND = 1.8;
+-const LIVE_JOINT_MAX_ROTATION_RADIANS_PER_SECOND = 18.0;
+-const LIVE_JOINT_SETTLE_POSITION_METERS = 0.0015;
+-const LIVE_JOINT_SETTLE_ROTATION_RADIANS = THREE.MathUtils.degToRad(2.5);
+-
+ const CLOSURE_SMOOTH_SECONDS = 0.075;
+ const RELEASE_CLOSURE = Object.freeze({
+     thumb: 0.16,
+@@ -1646,34 +1640,6 @@ export class XRControllerHandGraspSolver {
+         this.poseMatrix.decompose(this.targetLocalPosition, this.targetLocalQuaternion, this.poseScale);
+     }
+ 
+-    applyBoundedLiveBoneTarget(bone, targetPosition, targetQuaternion, dt, bridgeActive) {
+-        if (!bridgeActive) {
+-            bone.position.copy(targetPosition);
+-            bone.quaternion.copy(targetQuaternion);
+-            bone.scale.set(1, 1, 1);
+-            bone.updateMatrix();
+-            return true;
+-        }
+-
+-        const maxDistance = LIVE_JOINT_MAX_TRANSLATION_METERS_PER_SECOND * dt;
+-        const distance = bone.position.distanceTo(targetPosition);
+-        if (distance > maxDistance && distance > EPSILON)
+-            bone.position.addScaledVector(this.scratchPosition.copy(targetPosition).sub(bone.position), maxDistance / distance);
+-        else
+-            bone.position.copy(targetPosition);
+-
+-        const angle = bone.quaternion.angleTo(targetQuaternion);
+-        const maxAngle = LIVE_JOINT_MAX_ROTATION_RADIANS_PER_SECOND * dt;
+-        if (angle > maxAngle && angle > EPSILON)
+-            bone.quaternion.slerp(targetQuaternion, maxAngle / angle);
+-        else
+-            bone.quaternion.copy(targetQuaternion);
+-
+-        bone.scale.set(1, 1, 1);
+-        bone.updateMatrix();
+-        return distance <= LIVE_JOINT_SETTLE_POSITION_METERS && angle <= LIVE_JOINT_SETTLE_ROTATION_RADIANS;
+-    }
+-
+     observeTrackedRelationship(side, handState, controller, nowMs = performance.now()) {
+         const state = this.getState(side);
+         // PASS69.513 — physical relationship truth may continue to consume any
+@@ -1712,41 +1678,24 @@ export class XRControllerHandGraspSolver {
+             || !this.hasCompleteVisualRig(entry, handState))
+             return false;
+ 
+-        const dt = Number.isFinite(relationshipDt)
+-            ? Math.min(0.1, Math.max(1 / 240, relationshipDt))
+-            : 1 / 72;
+-
+         // The complete visual cohort has already been certified for this sampler
+-        // epoch. Raw optical articulation therefore commits all 25 bones as one
+-        // bounded synchronous transaction; no incomplete frame can partially
+-        // mutate the rendered skeleton.  Controller relationship analysis remains
+-        // available for ownership, diagnostics, and contact policy, but it must
+-        // never replace a complete current XRHand pose.  Re-rooting a live hand
+-        // to a controller grip is what caused the hand to collapse toward the
+-        // controller/world anchor when Quest briefly reported a stale grip pose.
+-        if (state.lastPoseSource === "live-controller-rooted")
+-            state.bridgeActive = false;
+-        else if (state.lastPoseSource !== "live" && state.lastPoseSource !== "none")
+-            state.bridgeActive = true;
+-
++        // epoch. Each current joint commits directly, regardless of movement
++        // speed or controller ownership. A speed-limited return bridge could
++        // leave a visible hand behind its current tracked pose. Incomplete
++        // samples are rejected above, before any bone is mutated.
+         parent.updateWorldMatrix(true, false);
+         this.parentInverse.copy(parent.matrixWorld).invert();
+-        let allSettled = true;
+         for (const name of XR_HAND_JOINTS) {
+             const joint = handState.joints.get(name);
+             const bone = entry.boneByJointName.get(name);
+             this.writeBoneTarget(joint.position, joint.quaternion);
+-            allSettled = this.applyBoundedLiveBoneTarget(
+-                bone,
+-                this.targetLocalPosition,
+-                this.targetLocalQuaternion,
+-                dt,
+-                state.bridgeActive,
+-            ) && allSettled;
++            bone.position.copy(this.targetLocalPosition);
++            bone.quaternion.copy(this.targetLocalQuaternion);
++            bone.scale.set(1, 1, 1);
++            bone.updateMatrix();
+         }
+         entry.root.updateMatrixWorld(true);
+-        if (state.bridgeActive && allSettled)
+-            state.bridgeActive = false;
++        state.bridgeActive = false;
+         state.fallbackBridgeActive = false;
+         state.initialized = true;
+         state.lastPoseSource = "live";
+@@ -1756,6 +1705,8 @@ export class XRControllerHandGraspSolver {
+             : state.heldPresentation.sampleCount > 0
+                 ? state.heldPresentation.reason
+                 : `live-articulated-${state.phase}`;
++        void controller;
++        void relationshipDt;
+         return true;
+     }
+ 
+diff --git a/site/src/xr/hands/XRHolographicHandRenderer.js b/site/src/xr/hands/XRHolographicHandRenderer.js
+index 1f90dbe..abf67d9 100644
+--- a/site/src/xr/hands/XRHolographicHandRenderer.js
++++ b/site/src/xr/hands/XRHolographicHandRenderer.js
+@@ -80,6 +80,7 @@ export class XRHolographicHandRenderer {
+         this.poseMatrix = new THREE.Matrix4();
+         this.parentInverse = new THREE.Matrix4();
+         this.poseScale = new THREE.Vector3(1, 1, 1);
++        this.diagnosticJointWorldPosition = new THREE.Vector3();
+         this.controllerGrasp = new XRControllerHandGraspSolver();
+         this.voxelCertificationMode = XR_HAND_VOXEL_CERTIFICATION_MODE.OFF;
+         this.voxelCertificationPreset = "dense";
+@@ -487,7 +488,21 @@ export class XRHolographicHandRenderer {
+         return XR_HAND_JOINTS.length;
+     }
+ 
+-    getDiagnostics(nowMs = performance.now()) {
++    measureCurrentJointAlignment(entry, handState, jointName) {
++        const joint = handState?.joints?.get?.(jointName);
++        const bone = entry?.boneByJointName?.get?.(jointName);
++        const current = entry?.root?.visible === true
++            && entry?.visualRigState === XR_HAND_VISUAL_RIG_STATE.COMPLETE_CURRENT
++            && entry?.committedVisualRigSourceEpoch === Number(handState?.visualRigSourceEpoch)
++            && entry?.committedVisualPoseEpoch === Number(handState?.visualPoseEpoch)
++            && joint?.valid === true
++            && bone?.isBone === true;
++        return current
++            ? bone.getWorldPosition(this.diagnosticJointWorldPosition).distanceTo(joint.position)
++            : null;
++    }
++
++    getDiagnostics(nowMs = performance.now(), handStates = []) {
+         const presentation = new Map(
+             (this.presentationAuthority?.getDiagnostics?.(nowMs) ?? []).map((record) => [record.handedness, record]),
+         );
+@@ -498,6 +513,7 @@ export class XRHolographicHandRenderer {
+         for (const side of ["left", "right"]) {
+             const entry = this.entries.get(side);
+             const state = presentation.get(side);
++            const handState = handStates.find((hand) => hand?.handedness === side);
+             out.push({
+                 side,
+                 loaded: !!entry,
+@@ -522,6 +538,8 @@ export class XRHolographicHandRenderer {
+                 voxelCertification: entry?.voxelPresenter?.getDiagnostics?.() ?? null,
+                 mappedJoints: Number(entry?.boneByJointName?.size ?? 0),
+                 sourceSuppressed: this.suppressedHandedness.has(side),
++                currentWristAlignmentMeters: this.measureCurrentJointAlignment(entry, handState, "wrist"),
++                currentIndexTipAlignmentMeters: this.measureCurrentJointAlignment(entry, handState, "index-finger-tip"),
+             });
+         }
+         return out;
+diff --git a/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js b/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js
+index 70e1e98..c36c67f 100644
+--- a/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js
++++ b/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js
+@@ -819,7 +819,7 @@ export class XRImmersiveHandRuntimeAuthority {
+             sampler: this.sampler.getDiagnostics?.() ?? [],
+             poke: this.poke.getDiagnostics?.() ?? null,
+             immersiveCards: this.immersiveCards.getDiagnostics?.() ?? [],
+-            holographicHands: this.holographicHands.getDiagnostics?.() ?? [],
++            holographicHands: this.holographicHands.getDiagnostics?.(performance.now(), this.sampler.getStates()) ?? [],
+             indexAim: this.indexAim.getDiagnostics?.() ?? [],
+             structuralPointerFrame: this.structuralPointerFrame.getDiagnostics?.() ?? [],
+             pointerLifecycle: this.pointerLifecycle.getDiagnostics?.() ?? [],
+diff --git a/tests/xr-hand-controller-visual-authority.test.mjs b/tests/xr-hand-controller-visual-authority.test.mjs
+index f54e7fb..7f25a07 100644
+--- a/tests/xr-hand-controller-visual-authority.test.mjs
++++ b/tests/xr-hand-controller-visual-authority.test.mjs
+@@ -73,3 +73,104 @@ test('complete live XRHand joints remain the controller-held visual authority',
+     assert.equal(rootedPoseAttempted, false);
+     assert.equal(state.lastPoseSource, 'live');
+ });
++
++test('fast controller-held movement commits every current joint without a speed-limited bridge', () => {
++    const solver = new XRControllerHandGraspSolver();
++    const solverState = solver.getState('right');
++    solverState.heldPresentation.active = true;
++    solverState.lastPoseSource = 'previous-presentation';
++    solverState.bridgeActive = true;
++
++    const root = new THREE.Group();
++    root.position.set(0.42, -0.24, 0.35);
++    const jointParent = new THREE.Group();
++    jointParent.rotation.set(0.13, -0.31, 0.08);
++    root.add(jointParent);
++    const boneByJointName = new Map(XR_HAND_JOINTS.map((name) => {
++        const bone = new THREE.Bone();
++        bone.name = name;
++        jointParent.add(bone);
++        return [name, bone];
++    }));
++    const joints = new Map(XR_HAND_JOINTS.map((name, index) => [name, {
++        valid: true,
++        position: new THREE.Vector3(index * 0.002, 0.9, -0.3),
++        quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, index * 0.01, 0)),
++    }]));
++    const entry = { side: 'right', root, jointParent, boneByJointName };
++    const handState = {
++        sourcePresent: true,
++        validJoints: XR_HAND_JOINTS.length,
++        visualRigState: XR_HAND_VISUAL_RIG_STATE.COMPLETE_CURRENT,
++        joints,
++    };
++    const heldController = { gripPosePosition: new THREE.Vector3(-5, -5, -5) };
++
++    assert.equal(solver.commitTrackedVisualPose(entry, handState, heldController, 1 / 240), true);
++    joints.forEach((joint, name) => {
++        const bone = boneByJointName.get(name);
++        assert.ok(bone.getWorldPosition(new THREE.Vector3()).distanceTo(joint.position) < 1e-6, name);
++        assert.ok(Math.abs(bone.getWorldQuaternion(new THREE.Quaternion()).dot(joint.quaternion)) > 1 - 1e-6, name);
++    });
++    assert.equal(solverState.bridgeActive, false);
++
++    joints.forEach((joint) => joint.position.add(new THREE.Vector3(2.4, -1.1, 0.9)));
++    assert.equal(solver.commitTrackedVisualPose(entry, handState, heldController, 1 / 240), true);
++    joints.forEach((joint, name) => {
++        assert.ok(boneByJointName.get(name).getWorldPosition(new THREE.Vector3()).distanceTo(joint.position) < 1e-6, name);
++    });
++});
++
++test('incomplete current hand samples cannot partially overwrite a previously committed rig', () => {
++    const solver = new XRControllerHandGraspSolver();
++    const root = new THREE.Group();
++    const jointParent = new THREE.Group();
++    root.add(jointParent);
++    const boneByJointName = new Map(XR_HAND_JOINTS.map((name) => {
++        const bone = new THREE.Bone();
++        jointParent.add(bone);
++        return [name, bone];
++    }));
++    const joints = new Map(XR_HAND_JOINTS.map((name) => [name, {
++        valid: true,
++        position: new THREE.Vector3(0, 1, 0),
++        quaternion: new THREE.Quaternion(),
++    }]));
++    const handState = {
++        sourcePresent: true,
++        validJoints: XR_HAND_JOINTS.length,
++        visualRigState: XR_HAND_VISUAL_RIG_STATE.COMPLETE_CURRENT,
++        joints,
++    };
++    const entry = { side: 'left', root, jointParent, boneByJointName };
++    assert.equal(solver.commitTrackedVisualPose(entry, handState, null), true);
++
++    joints.get('thumb-tip').valid = false;
++    handState.validJoints -= 1;
++    handState.visualRigState = XR_HAND_VISUAL_RIG_STATE.INCOMPLETE_CURRENT;
++    joints.forEach((joint) => joint.position.set(10, 10, 10));
++    assert.equal(solver.commitTrackedVisualPose(entry, handState, null), false);
++    assert.ok(boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3()).distanceTo(new THREE.Vector3(0, 1, 0)) < 1e-6);
++});
++
++test('alignment diagnostics measure current visible joints and reject stale pose epochs', () => {
++    const renderer = new XRHolographicHandRenderer({ scene: null, presentationAuthority: null });
++    const root = new THREE.Group();
++    const wrist = new THREE.Bone();
++    wrist.position.set(0.12, 0.83, -0.44);
++    root.add(wrist);
++    root.updateMatrixWorld(true);
++    const entry = {
++        side: 'left', root, boneByJointName: new Map([['wrist', wrist]]),
++        visualRigState: XR_HAND_VISUAL_RIG_STATE.COMPLETE_CURRENT,
++        committedVisualRigSourceEpoch: 3, committedVisualPoseEpoch: 7,
++    };
++    renderer.entries.set('left', entry);
++    const handState = {
++        handedness: 'left', visualRigSourceEpoch: 3, visualPoseEpoch: 7,
++        joints: new Map([['wrist', { valid: true, position: new THREE.Vector3(0.12, 0.83, -0.44) }]]),
++    };
++    assert.ok(renderer.measureCurrentJointAlignment(entry, handState, 'wrist') < 1e-6);
++    handState.visualPoseEpoch += 1;
++    assert.equal(renderer.measureCurrentJointAlignment(entry, handState, 'wrist'), null);
++});

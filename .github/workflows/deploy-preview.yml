@@ -132,6 +132,13 @@ jobs:
           node --test preview/tests/xr-browser-layout.test.mjs
           node preview/tools/apply-xr-browser-layout.mjs source
           node --check source/site/src/XRBrowserLayout.mjs
+      - name: Integrate and validate bounded XR Browser navigation
+        run: |
+          node preview/tools/apply-xr-browser-navigation.mjs source
+          node --check source/site/src/main.js
+          node --check source/site/src/CardRail.js
+          node --check source/site/src/XRBrowserNavigationGesture.mjs
+          JAMOS_SOURCE_PATH=source node --test preview/tests/xr-browser-navigation.test.mjs
       - name: Validate rendered XR Browser layout and control targets
         run: |
           npm install --prefix preview --no-save --package-lock=false --ignore-scripts playwright@1.62.1

@@ -5,6 +5,9 @@ on:
   pull_request:
     paths:
       - 'preview-overrides/xr-browser-layout.mjs'
+      - 'preview-overrides/xr-browser-navigation.mjs'
+      - 'tools/apply-xr-browser-navigation.mjs'
+      - 'tests/xr-browser-navigation.test.mjs'
       - 'tools/apply-xr-browser-layout.mjs'
       - 'tests/xr-browser-layout*'
       - '.github/workflows/*'
@@ -38,6 +41,8 @@ jobs:
       - run: npm ci --prefix source --ignore-scripts --no-audit --no-fund
       - run: node --test preview/tests/xr-browser-layout.test.mjs
       - run: node preview/tools/apply-xr-browser-layout.mjs source
+      - run: node preview/tools/apply-xr-browser-navigation.mjs source
+      - run: JAMOS_SOURCE_PATH=source node --test preview/tests/xr-browser-navigation.test.mjs
       - run: node --check source/site/src/main.js
       - run: node --test source/tests/*.test.mjs
       - run: npm install --prefix preview --no-save --package-lock=false --ignore-scripts playwright@1.62.1

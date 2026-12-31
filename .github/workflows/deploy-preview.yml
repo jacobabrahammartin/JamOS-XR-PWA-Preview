@@ -25,11 +25,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # XR asset relay + deterministic first-load mesh fallback: source branch owns the runtime URL boundary
-      - name: Check out the PWA + handheld portrait feature branch
+      - name: Check out the validated XR source commit
         uses: actions/checkout@v6
         with:
           repository: jacobabrahammartin/JamOS-XR
-          ref: feature/handheld-portrait
+          ref: f8a8c0fbb88a0896d8c807e81515a2576ba1cdbd
           path: source
           fetch-depth: 1
           persist-credentials: false
@@ -58,7 +58,7 @@ jobs:
       - name: Apply isolated XR environmental experience repair
         run: |
           set -euo pipefail
-          test "$(git -C source rev-parse HEAD)" = '326f8d7bd3ae3f013cfc7c8647ff4753c43b4bf9'
+          test "$(git -C source rev-parse HEAD)" = 'f8a8c0fbb88a0896d8c807e81515a2576ba1cdbd'
           git -C source apply --check ../preview/preview-overrides/xr-environmental-pass.patch
           git -C source apply ../preview/preview-overrides/xr-environmental-pass.patch
           git -C source apply --check ../preview/preview-overrides/xr-settings-test-fixture.patch

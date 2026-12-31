@@ -1,0 +1,705 @@
+diff --git a/site/src/SpatialCardRailXR.js b/site/src/SpatialCardRailXR.js
+index cf2f0bd..f98a902 100644
+--- a/site/src/SpatialCardRailXR.js
++++ b/site/src/SpatialCardRailXR.js
+@@ -1935,7 +1935,7 @@ export class SpatialCardRailXR extends THREE.Group {
+                 layer: "spatial-card-rail:targets",
+                 acceptedModalities: ["controller"],
+                 acceptedInteractionTypes: ["ray-hover", "trigger-press"],
+-                hoverTarget: { id: card.spec.id, type: "spatial-card", source: "SpatialCardRailXR", payload: { cardIndex: i } },
++                hoverTarget: { id: card.spec.id, type: "spatial-card", source: "SpatialCardRailXR", label: card.spec.label, payload: { cardIndex: i } },
+                 activate: () => { this.activateXRHit({ kind: "card", cardIndex: i }); },
+                 onHoverChange: (hovered, context) => {
+                     this.setSemanticHoverSource(hovered, context, { kind: "card", cardIndex: i, actionIndex: -1 });
+@@ -1966,7 +1966,7 @@ export class SpatialCardRailXR extends THREE.Group {
+                     layer: "spatial-card-rail:targets",
+                     acceptedModalities: ["controller"],
+                     acceptedInteractionTypes: ["ray-hover", "trigger-press"],
+-                    hoverTarget: { id: action.spec.id, type: "spatial-card-action", source: "SpatialCardRailXR", payload: { cardIndex: i, actionIndex: a } },
++                    hoverTarget: { id: action.spec.id, type: "spatial-card-action", source: "SpatialCardRailXR", label: action.spec.label, payload: { cardIndex: i, actionIndex: a } },
+                     activate: () => { this.activateXRHit({ kind: "action", cardIndex: i, actionIndex: a }); },
+                     onHoverChange: (hovered, context) => {
+                         this.setSemanticHoverSource(hovered, context, { kind: "action", cardIndex: i, actionIndex: a });
+@@ -2608,6 +2608,7 @@ export class SpatialCardRailXR extends THREE.Group {
+         shell.root.add(folderRoot);
+         const folderCloseHit = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.05), new THREE.MeshBasicMaterial({ visible: false }));
+         folderCloseHit.userData.kind = "folder-close";
++        folderCloseHit.userData.label = "Close folder";
+         folderCloseHit.userData.cardIndex = index;
+         folderCloseHit.visible = false;
+         return {
+diff --git a/site/src/XRGuidanceRuntime.js b/site/src/XRGuidanceRuntime.js
+index 37d4a8f..28cd30d 100644
+--- a/site/src/XRGuidanceRuntime.js
++++ b/site/src/XRGuidanceRuntime.js
+@@ -176,6 +176,7 @@ export class XRGuidanceRuntime extends THREE.Group {
+         this.voiceButton.root.visible = false;
+     }
+     registerButton(handle, action) {
++        const label = handle.getLabel?.() ?? '';
+         this.buttons.set(handle.hit, action);
+         this.buttonHandles.push(handle);
+         attachXRInteractionTarget(handle.hit, {
+@@ -188,13 +189,13 @@ export class XRGuidanceRuntime extends THREE.Group {
+             blocksRaycastBehind: true,
+             acceptedModalities: ["controller", "hand"],
+             acceptedInteractionTypes: ["ray-hover", "trigger-press", "hand-ray", "direct-poke"],
+-            userData: { captureTriggerOnHover: true, jamosXRProductionHandParity: true },
++            userData: { captureTriggerOnHover: true, jamosXRProductionHandParity: true, label },
+             directPoke: { regionRoot: handle.root, proximityMeters: 0.045,
+                 contactPaddingMeters: 0.003, pressDepthMeters: 0.004,
+                 releaseMeters: 0.020, behindReleaseMeters: 0.035,
+                 lateralPaddingMeters: 0.004, minApproachSpeedMetersPerSecond: 0.006,
+                 priority: 190 },
+-            hoverTarget: { id: "guidance-button-" + handle.hit.uuid, type: "button" },
++            hoverTarget: { id: "guidance-button-" + handle.hit.uuid, type: "button", label },
+             activate: () => { action(); this.pulse(handle.hit); },
+             onHoverChange: (hovered) => handle.setHover?.(hovered ? 1 : 0),
+             onPressChange: (pressed) => handle.setPressed?.(pressed ? 1 : 0),
+@@ -560,8 +561,7 @@ export class XRGuidanceRuntime extends THREE.Group {
+         this.speechRevision += 1;
+         this.agentDwell = null;
+         this.lastSpeechKey = '';
+-        if (this.ttsTransport.owner === owner)
+-            this.ttsTransport.stop('xr-guidance-owner-ended');
++        this.ttsTransport.stop({ owner, reason: 'xr-guidance-owner-ended' });
+     }
+     presentAgentStep(step) {
+         if (Number.isInteger(step.cardIndex))
+diff --git a/site/src/XRSemanticBridge.js b/site/src/XRSemanticBridge.js
+index 1ad0303..c607076 100644
+--- a/site/src/XRSemanticBridge.js
++++ b/site/src/XRSemanticBridge.js
+@@ -237,6 +237,24 @@ export class XRSemanticBridge {
+         if (!decision.allowed)
+             return;
+         this.dispatchEvent(event, target);
++        if (event.action === "hover-start" || event.action === "activate") {
++            try {
++                const eventScope = typeof window !== "undefined" ? window : globalThis;
++                const EventCtor = eventScope.CustomEvent ?? globalThis.CustomEvent;
++                if (typeof EventCtor === "function")
++                    eventScope.dispatchEvent(new EventCtor("jamos:xr-semantic-interaction", {
++                        detail: {
++                            action: event.action,
++                            target,
++                            targetObject: event.targetObject ?? target?.object ?? null,
++                            label: target?.label ?? target?.hoverTarget?.label ?? null,
++                            description: target?.description ?? target?.hoverTarget?.description ?? null,
++                            type: target?.kind ?? target?.hoverTarget?.type ?? null,
++                        },
++                    }));
++            }
++            catch { }
++        }
+     }
+     makeHoverContext(event) {
+         return {
+diff --git a/site/src/XRSpatialUIPrimitives.js b/site/src/XRSpatialUIPrimitives.js
+index 538c930..542fa8d 100644
+--- a/site/src/XRSpatialUIPrimitives.js
++++ b/site/src/XRSpatialUIPrimitives.js
+@@ -314,6 +314,7 @@ export function createButton(options) {
+     label.mesh.position.z = depth * 0.65;
+     const hit = new THREE.Mesh(new THREE.BoxGeometry(width, height, options.hitDepth ?? Math.max(0.03, depth * 4)), new THREE.MeshBasicMaterial({ visible: false }));
+     hit.userData.kind = "button";
++    hit.userData.label = String(options.label ?? "");
+     root.add(glow, plate, ring, label.mesh, hit);
+     const state = {
+         hover: 0,
+@@ -355,8 +356,10 @@ export function createButton(options) {
+             if (next === currentText)
+                 return;
+             currentText = next;
++            hit.userData.label = currentText;
+             label.update(next);
+         },
++        getLabel: () => currentText,
+         setHover: (weight) => {
+             const next = THREE.MathUtils.clamp(weight, 0, 1);
+             if (Math.abs(next - state.hover) < 1e-5)
+diff --git a/site/src/xr/voice/XRLocalVoiceOutputTransport.js b/site/src/xr/voice/XRLocalVoiceOutputTransport.js
+index 1923de4..8a05bc3 100644
+--- a/site/src/xr/voice/XRLocalVoiceOutputTransport.js
++++ b/site/src/xr/voice/XRLocalVoiceOutputTransport.js
+@@ -1,4 +1,28 @@
+ const NOOP = () => undefined;
++const ACCESSIBILITY_OWNER = 'accessibility';
++
++function normalizeOwner(value) {
++    const owner = String(value ?? 'xr').trim();
++    return owner || 'xr';
++}
++
++function resolvePriority(owner, value) {
++    const numeric = Number(value);
++    if (Number.isFinite(numeric))
++        return numeric;
++    const normalized = String(value ?? '').trim().toLowerCase();
++    if (normalized === 'system' || normalized === 'primary' || normalized === 'guidance')
++        return 100;
++    if (normalized === 'focus' || normalized === 'accessibility')
++        return 10;
++    return owner === ACCESSIBILITY_OWNER ? 10 : 100;
++}
++
++function resolveOwner(detail) {
++    if (!detail || typeof detail !== 'object' || detail.owner == null)
++        return null;
++    return normalizeOwner(detail.owner);
++}
+ 
+ export class XRLocalVoiceOutputTransport {
+     authority = 'xr-native-voice-output';
+@@ -8,6 +32,8 @@ export class XRLocalVoiceOutputTransport {
+     muted = false;
+     serial = 0;
+     active = null;
++    queue = [];
++    requestSequence = 0;
+     source = null;
+     context = null;
+     worker = null;
+@@ -15,6 +41,7 @@ export class XRLocalVoiceOutputTransport {
+     lastError = null;
+     lastStartAt = null;
+     lastEndAt = null;
++    lastStopReason = null;
+ 
+     constructor(options = {}) {
+         this.scope = options.scope ?? globalThis;
+@@ -105,64 +132,128 @@ export class XRLocalVoiceOutputTransport {
+ 
+     speak(request = {}) {
+         const text = String(request.text ?? '').trim();
+-        if (!text || !this.authorize(request)) return Promise.resolve(false);
+-        this.stop('superseded');
+-        this.owner = String(request.owner ?? 'xr');
+-        this.activeText = text;
++        const owner = normalizeOwner(request.owner);
++        const normalizedRequest = { ...request, owner, text };
++        if (!text || !this.authorize(normalizedRequest))
++            return Promise.resolve(false);
++
++        const item = this.createItem(normalizedRequest);
++        if (this.muted) {
++            this.resolveItem(item, false);
++            this.setState('muted');
++            return item.promise;
++        }
++
++        const accessibilityQueuedBehindPrimary = this.active
++            && owner === ACCESSIBILITY_OWNER
++            && this.active.owner !== ACCESSIBILITY_OWNER;
++        if (!this.active) {
++            this.startItem(item);
++            return item.promise;
++        }
++
++        // Accessibility is an independent consumer of the same XR audio
++        // device. It never steals a live Tutorial or Autonomous utterance;
++        // only the newest pending accessibility announcement is retained.
++        if (accessibilityQueuedBehindPrimary) {
++            this.replaceQueuedOwner(item);
++            return item.promise;
++        }
++
++        // Primary narration keeps the existing single-stream replacement
++        // behavior. A new primary request may replace an older primary or an
++        // active accessibility utterance, while preserving any queued focus
++        // announcement behind the new primary request.
++        this.cancelActive('superseded');
++        this.startItem(item);
++        return item.promise;
++    }
++
++    createItem(request) {
++        let resolve = NOOP;
++        const promise = new Promise((settle) => { resolve = settle; });
++        return {
++            request,
++            owner: request.owner,
++            text: request.text,
++            priority: resolvePriority(request.owner, request.priority),
++            sequence: ++this.requestSequence,
++            resolve,
++            promise,
++            settled: false,
++            serial: 0,
++        };
++    }
++
++    startItem(item) {
++        if (!this.authorize(item.request)) {
++            this.resolveItem(item, false);
++            this.startNextItem();
++            return;
++        }
++        if (this.muted) {
++            this.resolveItem(item, false);
++            this.setState('muted');
++            this.startNextItem();
++            return;
++        }
++
++        this.active = item;
++        this.owner = item.owner;
++        this.activeText = item.text;
+         this.lastError = null;
+-        if (this.muted) return Promise.resolve(false);
+         const serial = ++this.serial;
+-        const active = { resolve: NOOP, settled: false };
+-        const completion = new Promise((resolve) => {
+-            active.resolve = (result) => {
+-                if (active.settled) return;
+-                active.settled = true;
+-                resolve(result);
+-            };
+-        });
+-        this.active = active;
++        item.serial = serial;
+         this.setState('starting');
+-        void (async () => { try {
+-            const context = this.getContext();
+-            const pose = this.pose ?? { emitter: [0, 0, -0.4], listener: [0, 0, 0],
+-                forward: [0, 0, -1], up: [0, 1, 0] };
+-            this.setSpatialPose(pose.emitter, pose.listener, pose.forward, pose.up);
+-            // Resume during the activation gesture before the worker loads the model.
+-            const [rendered] = await Promise.all([
+-                this.render({ serial, text, rate: request.rate ?? 1 }), context.resume(),
+-            ]);
+-            if (serial !== this.serial) return;
+-            const bytes = rendered instanceof ArrayBuffer ? rendered : await rendered.arrayBuffer();
+-            const buffer = await context.decodeAudioData(bytes.slice(0));
+-            if (serial !== this.serial) return;
+-            const source = context.createBufferSource();
+-            source.buffer = buffer;
+-            source.connect(this.panner);
+-            this.gain.gain.value = this.getSpeechGain(buffer, request.volume ?? 1);
+-            source.onended = () => {
+-                source.disconnect();
+-                if (this.active !== active) return;
+-                this.source = null;
+-                this.active = null;
+-                this.lastEndAt = Date.now();
+-                this.setState('idle');
+-                active.resolve(true);
+-            };
+-            this.source = source;
+-            source.start();
+-            this.lastStartAt = Date.now();
+-            this.setState('speaking');
+-        }
+-        catch (error) {
+-            if (serial === this.serial) {
++
++        void (async () => {
++            const isCurrent = () => this.active === item && this.serial === serial;
++            try {
++                const context = this.getContext();
++                const pose = this.pose ?? { emitter: [0, 0, -0.4], listener: [0, 0, 0],
++                    forward: [0, 0, -1], up: [0, 1, 0] };
++                this.setSpatialPose(pose.emitter, pose.listener, pose.forward, pose.up);
++                // Resume during the activation gesture before the worker loads
++                // the model. The local Quest engine remains unchanged here.
++                const [rendered] = await Promise.all([
++                    this.render({ serial, text: item.text, rate: item.request.rate ?? 1 }), context.resume(),
++                ]);
++                if (!isCurrent()) return;
++                const bytes = rendered instanceof ArrayBuffer ? rendered : await rendered.arrayBuffer();
++                if (!isCurrent()) return;
++                const buffer = await context.decodeAudioData(bytes.slice(0));
++                if (!isCurrent()) return;
++                const source = context.createBufferSource();
++                source.buffer = buffer;
++                source.connect(this.panner);
++                this.gain.gain.value = this.getSpeechGain(buffer, item.request.volume ?? 1);
++                source.onended = () => {
++                    source.disconnect();
++                    if (!isCurrent()) return;
++                    this.source = null;
++                    this.active = null;
++                    this.lastEndAt = Date.now();
++                    this.resolveItem(item, true);
++                    this.startNextItem();
++                };
++                this.source = source;
++                source.start();
++                this.lastStartAt = Date.now();
++                this.setState('speaking');
++            }
++            catch (error) {
++                if (!isCurrent()) return;
+                 this.active = null;
++                this.source = null;
+                 this.lastError = String(error?.message ?? error);
+                 this.lastEndAt = Date.now();
+-                this.setState('failed');
+-                active.resolve(false);
++                this.resolveItem(item, false);
++                if (this.queue.length)
++                    this.startNextItem();
++                else
++                    this.setState('failed');
+             }
+-        } })();
+-        return completion;
++        })();
+     }
+ 
+     pause() {
+@@ -177,34 +268,112 @@ export class XRLocalVoiceOutputTransport {
+         return true;
+     }
+ 
+-    stop(reason = 'stop') {
+-        ++this.serial;
++    stop(detail = 'stop') {
++        const owner = resolveOwner(detail);
++        if (owner) {
++            const removed = this.removeQueuedOwner(owner);
++            const cancelled = this.active?.owner === owner
++                ? this.cancelActive(String(detail.reason ?? 'owner-stop'))
++                : false;
++            if (cancelled)
++                this.startNextItem();
++            else if (!this.active)
++                this.setState(this.muted ? 'muted' : 'idle');
++            return removed > 0 || cancelled;
++        }
++
++        const queued = this.queue.length;
++        this.queue.forEach((item) => this.resolveItem(item, false));
++        this.queue.length = 0;
++        const cancelled = this.cancelActive(typeof detail === 'string' ? detail : 'stop');
++        if (!cancelled)
++            this.setState(this.muted ? 'muted' : 'idle');
++        return queued > 0 || cancelled;
++    }
++
++    cancelActive(reason) {
+         const active = this.active;
++        if (!active) return false;
+         this.active = null;
+-        const source = this.source;
+-        this.source = null;
++        ++this.serial;
+         this.worker?.postMessage({ cancel: true });
+         this.pending.forEach(({ reject }) => reject(new Error('speech-cancelled')));
+         this.pending.clear();
++        const source = this.source;
++        this.source = null;
+         try { source?.stop(); } catch { /* ended sources are harmless */ }
+         source?.disconnect();
+-        active?.resolve(false);
++        this.resolveItem(active, false);
+         this.lastStopReason = String(reason);
+         this.setState(this.muted ? 'muted' : 'idle');
+-        return Boolean(active);
++        return true;
++    }
++
++    startNextItem() {
++        if (this.active)
++            return;
++        while (this.queue.length) {
++            const next = this.queue.shift();
++            if (!this.authorize(next.request)) {
++                this.resolveItem(next, false);
++                continue;
++            }
++            this.startItem(next);
++            return;
++        }
++        this.setState(this.muted ? 'muted' : 'idle');
++    }
++
++    replaceQueuedOwner(item) {
++        const retained = [];
++        for (const queued of this.queue) {
++            if (queued.owner === item.owner)
++                this.resolveItem(queued, false);
++            else
++                retained.push(queued);
++        }
++        retained.push(item);
++        retained.sort((a, b) => b.priority - a.priority || a.sequence - b.sequence);
++        this.queue = retained;
++    }
++
++    removeQueuedOwner(owner) {
++        let removed = 0;
++        const retained = [];
++        for (const queued of this.queue) {
++            if (queued.owner === owner) {
++                removed += 1;
++                this.resolveItem(queued, false);
++            }
++            else {
++                retained.push(queued);
++            }
++        }
++        this.queue = retained;
++        return removed;
++    }
++
++    resolveItem(item, completed) {
++        if (item.settled)
++            return;
++        item.settled = true;
++        item.resolve?.(completed);
+     }
+ 
+     setMuted(value) {
+         if (this.muted === Boolean(value)) return;
+         this.muted = Boolean(value);
+         this.stop('mute-changed');
++        if (!this.muted)
++            this.setState('idle');
+     }
+ 
+     getSnapshot() {
+         return Object.freeze({ authority: this.authority, state: this.state, owner: this.owner,
+-            text: this.activeText, muted: this.muted, engine: 'quest-local-kokoro-wasm',
++            text: this.activeText, muted: this.muted, queueLength: this.queue.length,
++            queueOwners: this.queue.map((item) => item.owner), engine: 'quest-local-kokoro-wasm',
+             contextState: this.context?.state ?? 'uninitialized',
+-            lastStopReason: this.lastStopReason ?? null, lastError: this.lastError,
++            lastStopReason: this.lastStopReason, lastError: this.lastError,
+             lastStartAt: this.lastStartAt, lastEndAt: this.lastEndAt });
+     }
+ 
+@@ -213,7 +382,7 @@ export class XRLocalVoiceOutputTransport {
+         this.worker?.terminate();
+         this.worker = null;
+         this.pending.clear();
+-        void this.context?.close().catch(NOOP);
++        void Promise.resolve(this.context?.close?.()).catch(NOOP);
+         this.context = null;
+         this.onStateChange = NOOP;
+     }
+diff --git a/site/src/xr/voice/XRVoiceSessionCoordinator.js b/site/src/xr/voice/XRVoiceSessionCoordinator.js
+index 82ce3c4..2bdc4fc 100644
+--- a/site/src/xr/voice/XRVoiceSessionCoordinator.js
++++ b/site/src/xr/voice/XRVoiceSessionCoordinator.js
+@@ -36,6 +36,57 @@ function normalizeLanguage(value, scope) {
+     return candidates.map((entry) => String(entry ?? '').trim()).find(Boolean) ?? 'en-US';
+ }
+ 
++function firstSemanticText(...values) {
++    for (const value of values) {
++        const text = String(value ?? '').trim();
++        if (text)
++            return text;
++    }
++    return '';
++}
++
++function humanizeSemanticText(value) {
++    return firstSemanticText(value)
++        .replace(/[_-]+/g, ' ')
++        .replace(/([a-z])([A-Z])/g, '$1 $2')
++        .replace(/\s+/g, ' ')
++        .replace(/^./, (character) => character.toUpperCase());
++}
++
++function resolveSemanticDetail(detail = {}) {
++    const target = detail.target ?? {};
++    const object = detail.targetObject ?? target.object ?? null;
++    const hoverTarget = target.hoverTarget ?? {};
++    const targetData = target.userData ?? {};
++    const objectData = object?.userData ?? {};
++    const type = firstSemanticText(
++        target.kind,
++        hoverTarget.type,
++        targetData.kind,
++        objectData.kind,
++        detail.type,
++    ).toLowerCase();
++    const label = humanizeSemanticText(firstSemanticText(
++        target.ariaLabel,
++        target.label,
++        targetData.label,
++        hoverTarget.label,
++        objectData.ariaLabel,
++        objectData.label,
++        detail.label,
++        detail.payload?.label,
++    ));
++    const description = humanizeSemanticText(firstSemanticText(
++        target.description,
++        targetData.description,
++        hoverTarget.description,
++        objectData.description,
++        detail.description,
++        detail.payload?.description,
++    ));
++    return Object.freeze({ type, label, description });
++}
++
+ export class XRVoiceSessionCoordinator {
+     session = null;
+     sessionRevision = 0;
+@@ -61,6 +112,8 @@ export class XRVoiceSessionCoordinator {
+             authorize: (request) => this.authorizeOutput(request),
+             onStateChange: () => this.publishSnapshot('tts-state'),
+         });
++        this.semanticInteractionListener = (event) => this.handleSemanticInteraction(event?.detail);
++        this.scope.addEventListener?.('jamos:xr-semantic-interaction', this.semanticInteractionListener);
+         this.router = new XRVoiceCommandRouter({
+             onCommand: (intent) => {
+                 this.lastCommand = intent;
+@@ -208,23 +261,24 @@ export class XRVoiceSessionCoordinator {
+             return false;
+         }
+         this.environmentMode = next;
+-        if (this.outputTransport.owner && !this.authorizeOutput({ owner: this.outputTransport.owner }))
+-            this.outputTransport.stop('environment:' + reason);
++        const activeOwner = this.outputTransport.active?.owner ?? null;
++        if (activeOwner && !this.authorizeOutput({ owner: activeOwner }))
++            this.outputTransport.stop({ owner: activeOwner, reason: 'environment:' + reason });
+         this.publishSnapshot(reason);
+         return true;
+     }
+ 
+     setAccessibilityMode(active, reason = 'accessibility-mode-change') {
+         this.accessibilityActive = Boolean(active);
+-        if (!this.accessibilityActive && this.outputTransport.owner === 'accessibility')
+-            this.outputTransport.stop('accessibility:' + reason);
++        if (!this.accessibilityActive)
++            this.outputTransport.stop({ owner: 'accessibility', reason: 'accessibility:' + reason });
+         this.publishSnapshot(reason);
+     }
+ 
+     setVoiceAssistanceEnabled(enabled, reason = 'voice-assistance-change') {
+         this.voiceAssistanceEnabled = Boolean(enabled);
+-        if (!this.voiceAssistanceEnabled && this.outputTransport.owner === 'accessibility')
+-            this.outputTransport.stop('voice-assistance:' + reason);
++        if (!this.voiceAssistanceEnabled)
++            this.outputTransport.stop({ owner: 'accessibility', reason: 'voice-assistance:' + reason });
+         this.publishSnapshot(reason);
+     }
+ 
+@@ -268,9 +322,6 @@ export class XRVoiceSessionCoordinator {
+         const body = String(text ?? '').trim();
+         const key = title + '|' + body;
+         this.lastAccessibilityFocus = Object.freeze({ label: title, text: body, key });
+-        if (!force && ['tutorial', 'agent', 'autonomous'].includes(this.outputTransport.owner)
+-            && ['starting', 'speaking', 'paused'].includes(this.outputTransport.state))
+-            return false;
+         if (!force && key === this.lastAccessibilityFocusKey)
+             return false;
+         this.lastAccessibilityFocusKey = key;
+@@ -281,6 +332,20 @@ export class XRVoiceSessionCoordinator {
+         return true;
+     }
+ 
++    handleSemanticInteraction(detail = {}) {
++        const action = String(detail?.action ?? '').trim().toLowerCase();
++        if (action !== 'hover-start' && action !== 'activate')
++            return false;
++        const semantic = resolveSemanticDetail(detail);
++        if (!semantic.label || semantic.type === 'spatial-card' || semantic.type === 'generated-section-hit-plane')
++            return false;
++        const label = action === 'activate' ? `Selected ${semantic.label}` : semantic.label;
++        return this.announceAccessibilityFocus({
++            label,
++            text: action === 'hover-start' ? semantic.description : '',
++        });
++    }
++
+     speak(owner, text, options = {}) {
+         if (!this.sessionActive || !this.authorizeOutput({ owner, ...options }))
+             return Promise.resolve(false);
+@@ -291,6 +356,7 @@ export class XRVoiceSessionCoordinator {
+             rate: options.rate,
+             pitch: options.pitch,
+             volume: options.volume,
++            priority: options.priority,
+         });
+     }
+ 
+@@ -340,6 +406,7 @@ export class XRVoiceSessionCoordinator {
+     }
+ 
+     dispose() {
++        this.scope.removeEventListener?.('jamos:xr-semantic-interaction', this.semanticInteractionListener);
+         this.endSession('dispose');
+         this.input.dispose();
+         this.outputTransport.dispose();
+diff --git a/tests/xr-guidance-voice.test.mjs b/tests/xr-guidance-voice.test.mjs
+index db00eca..24af668 100644
+--- a/tests/xr-guidance-voice.test.mjs
++++ b/tests/xr-guidance-voice.test.mjs
+@@ -68,39 +68,59 @@ test('autonomous progression waits for narration; stale completion cannot advanc
+ 
+ test('XR tutorial, autonomous and independent accessibility retain distinct speech permissions', async () => {
+     const requests = [];
++    const sources = [];
+     const param = { setValueAtTime() {} };
+     const position = { positionX: param, positionY: param, positionZ: param };
+-    const outputTransport = new XRLocalVoiceOutputTransport({
+-        render: request => { requests.push(request); return new Promise(() => undefined); },
+-        contextFactory: () => ({ state: 'running', currentTime: 0, listener: { ...position,
++    const context = {
++        state: 'running', currentTime: 0, listener: { ...position,
+             forwardX: param, forwardY: param, forwardZ: param, upX: param, upY: param, upZ: param },
+-            destination: {}, createPanner: () => ({ ...position, connect() {} }),
+-            createGain: () => ({ gain: { value: 1 }, connect() {} }), resume: () => Promise.resolve(),
+-            createDynamicsCompressor: () => ({ threshold: { value: 0 }, knee: { value: 0 },
+-                ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 }, connect() {} }),
+-            close: () => Promise.resolve() }),
++        destination: {},
++        createPanner: () => ({ ...position, connect() {} }),
++        createGain: () => ({ gain: { value: 1 }, connect() {} }),
++        resume: () => Promise.resolve(),
++        decodeAudioData: async () => ({ duration: 1 }),
++        createBufferSource: () => {
++            const source = { connect() {}, disconnect() {}, start() { sources.push(source); }, stop() { source.onended?.(); } };
++            return source;
++        },
++        createDynamicsCompressor: () => ({ threshold: { value: 0 }, knee: { value: 0 },
++            ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 }, connect() {} }),
++        close: () => Promise.resolve(),
++    };
++    const outputTransport = new XRLocalVoiceOutputTransport({
++        render: request => { requests.push(request); return Promise.resolve(new ArrayBuffer(4)); },
++        contextFactory: () => context,
+     });
+     const coordinator = new XRVoiceSessionCoordinator({ scope: {
+         navigator: { language: 'en-US' },
+     }, outputTransport });
+     coordinator.beginSession({ kind: 'ar', environmentMode: 'tutorial' });
+     const tutorial = coordinator.speak('tutorial', 'Tutorial');
++    await new Promise(resolve => setImmediate(resolve));
++    assert.equal(sources.length, 1);
+     coordinator.setAccessibilityMode(false);
+     coordinator.setVoiceAssistanceEnabled(false);
+-    assert.equal(coordinator.outputTransport.state, 'starting');
++    assert.equal(coordinator.outputTransport.state, 'speaking');
+     assert.equal(await coordinator.speak('agent', 'Unauthorized'), false);
+     coordinator.setEnvironmentMode('automated');
+     assert.equal(await tutorial, false);
+     const agent = coordinator.speak('agent', 'Agent');
++    await new Promise(resolve => setImmediate(resolve));
+     assert.equal(requests.at(-1).text, 'Agent');
++    assert.equal(sources.length, 2);
+     coordinator.setAccessibilityMode(true);
+     coordinator.setVoiceAssistanceEnabled(true);
+     const accessibility = coordinator.speak('accessibility', 'Focused card');
+-    assert.equal(await agent, false);
++    assert.equal(coordinator.outputTransport.owner, 'agent');
++    assert.deepEqual(coordinator.outputTransport.getSnapshot().queueOwners, ['accessibility']);
+     coordinator.setEnvironmentMode('off');
+-    assert.equal(coordinator.outputTransport.state, 'starting', 'environment Off preserves independent accessibility speech request');
++    await new Promise(resolve => setImmediate(resolve));
++    assert.equal(coordinator.outputTransport.owner, 'accessibility', 'Accessibility starts after Autonomous narration releases the lane');
++    assert.equal(sources.length, 3);
++    sources[2].onended?.();
++    assert.equal(await agent, false);
++    assert.equal(await accessibility, true);
+     coordinator.handleVisibilityState('hidden');
+-    assert.equal(await accessibility, false);
+     assert.equal(await coordinator.speak('accessibility', 'Hidden'), false);
+     coordinator.handleVisibilityState('visible');
+     const visible = coordinator.speak('accessibility', 'Visible');

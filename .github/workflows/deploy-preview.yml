@@ -63,6 +63,8 @@ jobs:
           git -C source apply ../preview/preview-overrides/xr-environmental-pass.patch
           git -C source apply --check ../preview/preview-overrides/xr-settings-test-fixture.patch
           git -C source apply ../preview/preview-overrides/xr-settings-test-fixture.patch
+          git -C source apply --check ../preview/preview-overrides/xr-accessibility-tts.patch
+          git -C source apply ../preview/preview-overrides/xr-accessibility-tts.patch
           node --check source/site/src/main.js
           node --test source/tests/xr-guidance-voice.test.mjs source/tests/xr-voice-output-transport.test.mjs source/tests/xr-local-voice-output.test.mjs source/tests/xr-environmental-controls-input.test.mjs source/tests/mp03-media.test.mjs
       - name: Apply PWA capture toggle

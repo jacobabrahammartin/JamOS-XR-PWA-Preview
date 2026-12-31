@@ -170,10 +170,16 @@ replace('site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js',
 
 // #region Exclusive directional input ownership; no second raycast loop
 replace('site/src/main.js',
+    'function updateXRImmersiveThumbstickNavigation(now, xrInput) {',
+    'const xrUtilitySurfaceDirectionalLease = new Map();\nfunction updateXRImmersiveThumbstickNavigation(now, xrInput) {',
+    'utility-joystick-lease-by-source');
+replace('site/src/main.js',
     '    const activeRailPresenter = getActiveImmersiveRailPresenter();\n    const railPresenterVisible = !!(activeRailPresenter && activeRailPresenter.visible !== false);',
-    '    // A controller ray over an interactive 3D utility surface owns its\n    // stick axes until a fresh neutral-return release; rail must not also move.\n    const focusTargetPrefixes = ["xr-settings-", "xr-accessibility-", "xr-system-overview-",\n        "xr-playlist-", "guidance-button-", "xr-agent-tts-"];\n    const focusedUtility = playlistControllers.some((controller) =>\n        focusTargetPrefixes.some((prefix) => String(controller.lastTargetId ?? "").startsWith(prefix)));\n    if (focusedUtility) {\n        releaseXRImmersiveJoystickLease("xr-utility-panel-controller-focus");\n        return;\n    }\n    const activeRailPresenter = getActiveImmersiveRailPresenter();\n    const railPresenterVisible = !!(activeRailPresenter && activeRailPresenter.visible !== false);',
+    '    // Only the central semantic hover can claim a utility surface. Keep the\n    // resulting lease until stick neutral, even across transient ray loss.\n    const focusTargetPrefixes = ["xr-settings-", "xr-accessibility-", "xr-system-overview-",\n        "xr-playlist-", "guidance-button-", "xr-agent-tts-"];\n    const liveFocusSources = new Set();\n    let utilityOwnsStick = false;\n    for (const controller of playlistControllers) {\n        const sourceId = resolveXRImmersiveJoystickSourceId(controller);\n        liveFocusSources.add(sourceId);\n        const targetId = String(controller.lastTargetId ?? "");\n        const ownsSurface = focusTargetPrefixes.some((prefix) => targetId.startsWith(prefix));\n        const magnitude = Math.max(Math.abs(Number(controller.thumbstickX) || 0),\n            Math.abs(Number(controller.thumbstickY) || 0));\n        if (ownsSurface)\n            xrUtilitySurfaceDirectionalLease.set(sourceId, targetId);\n        else if (magnitude <= XR_IMMERSIVE_STICK_DEADZONE)\n            xrUtilitySurfaceDirectionalLease.delete(sourceId);\n        utilityOwnsStick = utilityOwnsStick || xrUtilitySurfaceDirectionalLease.has(sourceId);\n    }\n    for (const sourceId of xrUtilitySurfaceDirectionalLease.keys()) {\n        if (!liveFocusSources.has(sourceId)) xrUtilitySurfaceDirectionalLease.delete(sourceId);\n    }\n    if (utilityOwnsStick) {\n        releaseXRImmersiveJoystickLease("xr-utility-panel-controller-focus");\n        return;\n    }\n    const activeRailPresenter = getActiveImmersiveRailPresenter();\n    const railPresenterVisible = !!(activeRailPresenter && activeRailPresenter.visible !== false);',
     'focus-owns-directional-input');
 // #endregion
+
+
 
 
 // #region Finite XR frosted-glass prompt presentation

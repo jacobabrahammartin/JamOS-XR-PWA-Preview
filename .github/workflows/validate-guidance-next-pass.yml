@@ -1,0 +1,56 @@
+name: Validate XR Guidance Preview Integration
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Check out pinned upstream XR source
+        uses: actions/checkout@v6
+        with:
+          repository: jacobabrahammartin/JamOS-XR
+          ref: f8a8c0fbb88a0896d8c807e81515a2576ba1cdbd
+          path: source
+          persist-credentials: false
+      - name: Check out preview branch
+        uses: actions/checkout@v6
+        with:
+          path: preview
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned source test dependencies
+        run: npm ci --prefix source --ignore-scripts --no-audit --no-fund
+      - name: Assemble existing preview passes and cdb1590 bridge
+        run: |
+          set -euo pipefail
+          git -C source apply --check ../preview/preview-overrides/xr-environmental-pass.patch
+          git -C source apply ../preview/preview-overrides/xr-environmental-pass.patch
+          git -C source apply --check ../preview/preview-overrides/xr-settings-test-fixture.patch
+          git -C source apply ../preview/preview-overrides/xr-settings-test-fixture.patch
+          git -C source apply --check ../preview/preview-overrides/xr-accessibility-tts.patch
+          git -C source apply ../preview/preview-overrides/xr-accessibility-tts.patch
+          git -C source apply --check ../preview/preview-overrides/xr-hand-live-pose.patch
+          git -C source apply ../preview/preview-overrides/xr-hand-live-pose.patch
+          node preview/preview-overrides/apply-xr-hand-repair.mjs source
+          node preview/preview-overrides/apply-xr-wrist-mode-bridge.mjs source
+          node preview/preview-overrides/apply-xr-guidance-next-pass.mjs source
+          node --check source/site/src/main.js
+          node --check source/site/src/XRGuidanceRuntime.js
+          node --check source/site/src/SpatialSectionTutorialGuide.js
+          node --check source/site/src/XRAgentGuidancePresenter.js
+      - name: Regression verification
+        run: |
+          set -euo pipefail
+          node --test preview/tests/xr-guidance-next-pass.test.mjs source/tests/xr-environmental-controls-input.test.mjs source/tests/xr-guidance-voice.test.mjs
+          (cd source && node --test tests/*.test.mjs)

@@ -105,8 +105,8 @@ replace('site/src/XRGuidanceRuntime.js',
     '        const hasActiveGuidance = this.farewellActive\n            || this.tutorialActive\n            || this.agentActive',
     'farewell-keep-presenter-awake');
 replace('site/src/XRGuidanceRuntime.js',
-    '        this.ttsOrb.update(dt, this.options.camera);\n        const dwell = this.agentDwell;',
-    '        this.ttsOrb.update(dt, this.options.camera);\n        if (this.farewellActive && this.farewellDissolveRemaining >= 0) {\n            this.farewellDissolveRemaining = Math.max(0, this.farewellDissolveRemaining - Math.max(0, dt));\n            this.ttsOrb.orb.scale.setScalar(Math.max(0.001, this.farewellDissolveRemaining / 0.45));\n            if (this.farewellDissolveRemaining === 0) {\n                this.ttsOrb.setRequestedVisible(false);\n                this.farewellActive = false;\n                this.farewellDissolveRemaining = -1;\n                this.options.onFarewellFinished?.();\n            }\n        }\n        const dwell = this.agentDwell;',
+    '        this.ttsOrb.update(dt, this.options.camera);',
+    '        this.ttsOrb.update(dt, this.options.camera);\n        if (this.farewellActive && this.farewellDissolveRemaining >= 0) {\n            this.farewellDissolveRemaining = Math.max(0, this.farewellDissolveRemaining - Math.max(0, dt));\n            this.ttsOrb.orb.scale.setScalar(Math.max(0.001, this.farewellDissolveRemaining / 0.45));\n            if (this.farewellDissolveRemaining === 0) {\n                this.ttsOrb.setRequestedVisible(false);\n                this.farewellActive = false;\n                this.farewellDissolveRemaining = -1;\n                this.options.onFarewellFinished?.();\n            }\n        }',
     'farewell-finite-dissolve');
 replace('site/src/XRGuidanceRuntime.js',
     '        const shouldShow = this.tutorialActive\n            || this.agentActive',

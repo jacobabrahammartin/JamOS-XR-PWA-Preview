@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 
 import { XRInputSourceRegistry } from '../../source/site/src/xr/input/XRInputSourceRegistry.js';
 import {
@@ -131,4 +132,41 @@ test('explicit pointer retraction is accepted before extension finishes', () => 
     assert.equal(pointer.getState('left').phase, 'retracting');
     pointer.updateTransition(pointer.getState('left'), 500);
     assert.equal(pointer.getState('left').phase, 'retracted');
+});
+
+test('spatial coherence rejects floor-offset and collapsed controller-held hand poses', () => {
+    const renderer = new XRHolographicHandRenderer({ scene: null, presentationAuthority: null });
+    const root = new THREE.Group();
+    const wrist = new THREE.Bone();
+    const indexTip = new THREE.Bone();
+    wrist.position.set(0, 1, 0);
+    indexTip.position.set(0.05, 1.02, -0.12);
+    root.add(wrist, indexTip);
+    root.updateMatrixWorld(true);
+
+    const entry = {
+        root,
+        boneByJointName: new Map([
+            ['wrist', wrist],
+            ['index-finger-tip', indexTip],
+        ]),
+    };
+    const handState = {
+        joints: new Map([
+            ['wrist', { valid: true, position: new THREE.Vector3(0, 1, 0) }],
+            ['index-finger-tip', { valid: true, position: new THREE.Vector3(0.05, 1.02, -0.12) }],
+        ]),
+    };
+
+    assert.equal(renderer.isSpatiallyCoherent(entry, handState), true);
+    assert.equal(renderer.isCollapsedVisualRig(entry), false);
+
+    root.position.set(0, -0.85, 0);
+    root.updateMatrixWorld(true);
+    assert.equal(renderer.isSpatiallyCoherent(entry, handState), false);
+
+    root.position.set(0, 0, 0);
+    indexTip.position.copy(wrist.position);
+    root.updateMatrixWorld(true);
+    assert.equal(renderer.isCollapsedVisualRig(entry), true);
 });

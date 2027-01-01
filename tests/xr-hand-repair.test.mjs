@@ -255,6 +255,39 @@ test('one fixed wrist attachment follows controller translation and rotation des
     assert.equal(attachment.getDiagnostics('right').anchorCount, 1);
 });
 
+test('the skinned mesh vertex follows the locked wrist, not the drifting optical wrist', () => {
+    const { renderer, entry, hand, controller } = buildControllerAttachedHand();
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3));
+    geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute([
+        XR_HAND_JOINTS.indexOf('wrist'), 0, 0, 0,
+    ], 4));
+    geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute([1, 0, 0, 0], 4));
+    const mesh = new THREE.SkinnedMesh(geometry, new THREE.MeshBasicMaterial());
+    entry.root.add(mesh);
+    const skeleton = new THREE.Skeleton(XR_HAND_JOINTS.map((name) => entry.boneByJointName.get(name)));
+    entry.root.updateMatrixWorld(true);
+    mesh.bind(skeleton);
+
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'controller-held-fixed-attachment');
+    skeleton.update();
+    const initialVertex = mesh.applyBoneTransform(0, new THREE.Vector3(0, 0, 0));
+
+    controller.gripPosePosition.set(0.42, 1.28, -0.21);
+    for (const joint of hand.joints.values())
+        joint.position.set(0, 0, 0);
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'controller-held-retained-articulation');
+    skeleton.update();
+    const nextVertex = mesh.applyBoneTransform(0, new THREE.Vector3(0, 0, 0));
+    assert.ok(nextVertex.clone().sub(initialVertex)
+        .distanceTo(new THREE.Vector3(0.42, 0.28, -0.21)) < 0.001);
+    geometry.dispose();
+    mesh.material.dispose();
+    skeleton.dispose();
+});
+
 test('a floor jump or collapsed optical cohort never relocates the attached GLB skeleton', () => {
     const { renderer, entry, hand, controller, grasp } = buildControllerAttachedHand();
     renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72);

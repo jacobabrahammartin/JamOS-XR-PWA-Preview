@@ -101,4 +101,9 @@ replace(box, '    releaseCommittedSource(reason) {',
 replace(box, '        this.activeInstance = loaded.instance;',
     '        this.activeInstance = loaded.instance;\n        this.setRealityPresentation(this.realityOpacity, this.realityFocus);');
 
+// The wrist bridge's early assertion verifies the pre-transition implementation.
+// Its full-suite fixture follows the settled presentation authority after this pass.
+copyFileSync('preview/preview-overrides/xr-wrist-reality-bridge.test.mjs',
+    join(root, 'tests/xr-wrist-mode-switch.test.mjs'));
+
 console.log('Applied Preview-only XR reality coverage and composition tracks.');

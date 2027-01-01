@@ -102,7 +102,7 @@ jobs:
           node --check source/site/src/SkillsBackdropSystem.js
           node --check source/site/src/xr/XRNativeSceneVisuals.js
           node --check source/site/src/xr/presenters/XRIndexedBoxArtPresenter.js
-          JAMOS_SOURCE_PATH=source node --test preview/tests/xr-reality-presentation.test.mjs
+          JAMOS_SOURCE_PATH=source node --test preview/tests/xr-reality-presentation.test.mjs source/tests/xr-wrist-mode-switch.test.mjs
       - name: Integrate XR guidance input and anchored environmental UI
         run: |
           set -euo pipefail

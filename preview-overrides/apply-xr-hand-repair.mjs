@@ -55,6 +55,12 @@ replaceExact(raycaster,
 // #region Entry visibility: require an actual renderable hand and voxel map
 const handRenderer = 'site/src/xr/hands/XRHolographicHandRenderer.js';
 replaceExact(handRenderer,
+    '        this.diagnosticJointWorldPosition = new THREE.Vector3();',
+    '        this.diagnosticJointWorldPosition = new THREE.Vector3();\n' +
+    '        this.coherenceWristWorldPosition = new THREE.Vector3();\n' +
+    '        this.coherenceIndexWorldPosition = new THREE.Vector3();');
+
+replaceExact(handRenderer,
     '    findControllerState(controllerStates, handedness) {',
     '    getEntryReadiness(handState) {\n' +
     '        const entry = this.entries.get(handState?.handedness);\n' +
@@ -66,16 +72,75 @@ replaceExact(handRenderer,
     '            && entry?.boneByJointName?.size === XR_HAND_JOINTS.length;\n' +
     '        const voxelPresenter = entry?.voxelPresenter;\n' +
     '        const voxelReady = voxelPresenter?.voxelMesh?.isMesh === true;\n' +
-    '        // A failed prewarm must never leave both hands permanently hidden.\n' +
-    '        // Preserve the authored skinned-hand transition if voxels cannot build.\n' +
     '        const voxelUnavailable = typeof voxelPresenter?.lastBuildReason === "string"\n' +
     '            && voxelPresenter.lastBuildReason !== "not-built" && !voxelReady;\n' +
     '        const presentationReady = this.voxelMaterializationEnabled === true\n' +
     '            ? voxelReady || voxelUnavailable : true;\n' +
     '        return currentRig && loadedRig && presentationReady ? "ready" : "pending";\n' +
     '    }\n\n' +
+    '    isSpatiallyCoherent(entry, handState) {\n' +
+    '        const wristJoint = handState?.joints?.get?.("wrist");\n' +
+    '        const indexJoint = handState?.joints?.get?.("index-finger-tip");\n' +
+    '        const wristBone = entry?.boneByJointName?.get?.("wrist");\n' +
+    '        const indexBone = entry?.boneByJointName?.get?.("index-finger-tip");\n' +
+    '        if (!wristJoint?.valid || !indexJoint?.valid\n' +
+    '            || !wristBone?.isBone || !indexBone?.isBone)\n' +
+    '            return false;\n' +
+    '        wristBone.getWorldPosition(this.coherenceWristWorldPosition);\n' +
+    '        indexBone.getWorldPosition(this.coherenceIndexWorldPosition);\n' +
+    '        return this.coherenceWristWorldPosition.distanceTo(wristJoint.position) <= 0.20\n' +
+    '            && this.coherenceIndexWorldPosition.distanceTo(indexJoint.position) <= 0.28;\n' +
+    '    }\n\n' +
+    '    isCollapsedVisualRig(entry) {\n' +
+    '        const wrist = entry?.boneByJointName?.get?.("wrist");\n' +
+    '        const index = entry?.boneByJointName?.get?.("index-finger-tip");\n' +
+    '        if (!wrist?.isBone || !index?.isBone)\n' +
+    '            return true;\n' +
+    '        wrist.getWorldPosition(this.coherenceWristWorldPosition);\n' +
+    '        index.getWorldPosition(this.coherenceIndexWorldPosition);\n' +
+    '        return this.coherenceWristWorldPosition.distanceTo(this.coherenceIndexWorldPosition) < 0.035;\n' +
+    '    }\n\n' +
     '    findControllerState(controllerStates, handedness) {');
 
+replaceSection(handRenderer,
+    '    commitCompleteVisualRig(entry, state, controller, relationshipDt) {',
+    '    withholdVisualRig(entry, state) {',
+    '    commitCompleteVisualRig(entry, state, controller, relationshipDt) {\n' +
+    '        const committed = this.controllerGrasp.commitTrackedVisualPose?.(\n' +
+    '            entry, state, controller, relationshipDt,\n' +
+    '        ) === true;\n' +
+    '        const coherent = committed && this.isSpatiallyCoherent(entry, state)\n' +
+    '            && !this.isCollapsedVisualRig(entry);\n' +
+    '        if (coherent) {\n' +
+    '            entry.committedVisualRigSourceEpoch = Number(state?.visualRigSourceEpoch ?? -1);\n' +
+    '            entry.committedVisualPoseEpoch = Number(state?.visualPoseEpoch ?? -1);\n' +
+    '            const graspPhase = this.controllerGrasp.getState?.(entry.side)?.phase ?? "free";\n' +
+    '            return graspPhase === "free"\n' +
+    '                ? "tracked-complete-live-free"\n' +
+    '                : "tracked-complete-live-" + graspPhase;\n' +
+    '        }\n' +
+    '        if (committed) {\n' +
+    '            entry.committedVisualRigSourceEpoch = -1;\n' +
+    '            entry.committedVisualPoseEpoch = -1;\n' +
+    '            return this.isCollapsedVisualRig(entry)\n' +
+    '                ? "withheld-collapsed-live-pose"\n' +
+    '                : "withheld-spatially-incoherent-live-pose";\n' +
+    '        }\n' +
+    '        const rawCommitCount = this.applyCompleteJointPose(entry, state);\n' +
+    '        const rawCoherent = rawCommitCount === XR_HAND_JOINTS.length\n' +
+    '            && this.isSpatiallyCoherent(entry, state)\n' +
+    '            && !this.isCollapsedVisualRig(entry);\n' +
+    '        if (rawCoherent) {\n' +
+    '            entry.committedVisualRigSourceEpoch = Number(state?.visualRigSourceEpoch ?? -1);\n' +
+    '            entry.committedVisualPoseEpoch = Number(state?.visualPoseEpoch ?? -1);\n' +
+    '            return "tracked-complete-raw-fallback";\n' +
+    '        }\n' +
+    '        entry.committedVisualRigSourceEpoch = -1;\n' +
+    '        entry.committedVisualPoseEpoch = -1;\n' +
+    '        return rawCommitCount === XR_HAND_JOINTS.length\n' +
+    '            ? (this.isCollapsedVisualRig(entry) ? "withheld-collapsed-raw-pose" : "withheld-spatially-incoherent-raw-pose")\n' +
+    '            : "withheld-complete-commit-rejected";\n' +
+    '    }\n\n');
 const handPresentation = 'site/src/xr/hands/XRHandPresentationAuthority.js';
 replaceExact(handPresentation,
     '    observeModality(handState, sourceLane, nowMs) {',

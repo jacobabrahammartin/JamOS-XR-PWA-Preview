@@ -309,16 +309,16 @@ replaceExact(runtime,
  // #region Per-side optical trust shared by physical ownership and hand presentation
  const grasp = 'site/src/xr/hands/XRControllerHandGraspSolver.js';
  replaceExact(grasp,
-     '            hasPrevious: false,\\n            previousPalm: new THREE.Vector3(),',
-     '            hasPrevious: false,\\n            opticalTrust: "untrusted",\\n            trustedWrist: new THREE.Vector3(),\\n            trustedHandEpoch: -1,\\n            hasTrustedWrist: false,\\n            previousPalm: new THREE.Vector3(),');
+     '            hasPrevious: false,\n            previousPalm: new THREE.Vector3(),',
+     '            hasPrevious: false,\n            opticalTrust: "untrusted",\n            trustedWrist: new THREE.Vector3(),\n            trustedHandEpoch: -1,\n            hasTrustedWrist: false,\n            previousPalm: new THREE.Vector3(),');
  replaceExact(grasp,
-     '        physical.hasPrevious = false;\\n        state.wristAnchorDistance = Number.POSITIVE_INFINITY;',
-     '        physical.hasPrevious = false;\\n        physical.opticalTrust = "untrusted";\\n        physical.hasTrustedWrist = false;\\n        state.wristAnchorDistance = Number.POSITIVE_INFINITY;');
+     '        physical.hasPrevious = false;\n        state.wristAnchorDistance = Number.POSITIVE_INFINITY;',
+     '        physical.hasPrevious = false;\n        physical.opticalTrust = "untrusted";\n        physical.hasTrustedWrist = false;\n        state.wristAnchorDistance = Number.POSITIVE_INFINITY;');
  replaceExact(grasp,
      '    computeLabPhysicalRelationship(state, handState, controller, nowMs) {',
      "    hasPlausibleHandGeometry(handState) {\n        const joints = handState?.joints;\n        const wrist = joints?.get?.(\"wrist\");\n        const indexTip = joints?.get?.(\"index-finger-tip\");\n        const indexMeta = joints?.get?.(\"index-finger-metacarpal\");\n        const pinkyMeta = joints?.get?.(\"pinky-finger-metacarpal\");\n        if (![wrist, indexTip, indexMeta, pinkyMeta].every(joint =>\n            joint?.valid === true && [joint.position.x, joint.position.y, joint.position.z].every(Number.isFinite)))\n            return false;\n        const length = wrist.position.distanceTo(indexTip.position);\n        const width = indexMeta.position.distanceTo(pinkyMeta.position);\n        return length >= 0.055 && length <= 0.28 && width >= 0.02 && width <= 0.24;\n    }\n\n    classifyHeldOpticalTrust(state, handState, controller) {\n        const physical = state?.heldPresentation?.physical;\n        if (!physical || !this.hasPlausibleHandGeometry(handState)) {\n            if (physical) physical.opticalTrust = \"untrusted\";\n            return \"untrusted\";\n        }\n        const wrist = handState.joints.get(\"wrist\").position;\n        const epoch = Number(handState.visualRigSourceEpoch ?? -1);\n        if (physical.trustedHandEpoch !== epoch) {\n            physical.hasTrustedWrist = false;\n            physical.trustedHandEpoch = epoch;\n        }\n        const distance = wrist.distanceTo(controller.gripPosePosition);\n        const near = distance <= 0.23;\n        const continuous = physical.hasTrustedWrist\n            && wrist.distanceTo(physical.trustedWrist) <= 0.18;\n        const trusted = near || continuous;\n        physical.opticalTrust = trusted ? \"trusted\" : \"untrusted\";\n        if (trusted) {\n            physical.trustedWrist.copy(wrist);\n            physical.hasTrustedWrist = true;\n        }\n        return physical.opticalTrust;\n    }\n\n    computeLabPhysicalRelationship(state, handState, controller, nowMs) {");
  replaceExact(grasp,
-     '        physical.trackingLossEnteredAtMs = 0;\\n\\n        // Relationship classification needs wrist',
+     '        physical.trackingLossEnteredAtMs = 0;\n\n        // Relationship classification needs wrist',
      "        physical.trackingLossEnteredAtMs = 0;\n        if (this.classifyHeldOpticalTrust(state, handState, controller) !== \"trusted\") {\n            physical.hasPrevious = false;\n            const retained = physical.state === \"held\" || physical.state === \"release-candidate\"\n                ? \"held\" : physical.state === \"released\" ? \"released\" : \"unknown\";\n            this.setPhysicalPresentationState(state, retained, \"optical-untrusted-retain-physical-owner\", now);\n            return true;\n        }\n\n        // Relationship classification needs wrist");
  // #endregion
 
@@ -328,14 +328,14 @@ replaceExact(runtime,
      '    getSurfaceProxyEligibility(handedness, hand) {',
      "    isOpticalHandInteractionTrusted(handedness, hand) {\n        const lane = this.input?.sourceRegistry?.getLane?.(handedness);\n        if (lane?.controllerPresent !== true)\n            return hand?.sourcePresent === true;\n        return hand?.sourcePresent === true\n            && hand?.visualRigState === \"complete-current\"\n            && this.holographicHands?.controllerGrasp?.getState?.(handedness)\n                ?.heldPresentation?.physical?.opticalTrust === \"trusted\";\n    }\n\n    getSurfaceProxyEligibility(handedness, hand) {");
  replaceExact(runtime,
-     '        const lane = this.input?.sourceRegistry?.getLane?.(handedness) ?? null;\\n        return lane?.ownerKind === "hand" && hand?.sourcePresent === true',
-     '        const lane = this.input?.sourceRegistry?.getLane?.(handedness) ?? null;\\n        if (!this.isOpticalHandInteractionTrusted(handedness, hand))\\n            return XR_SURFACE_PROXY_ELIGIBILITY.SOURCE_UNAVAILABLE;\\n        return lane?.ownerKind === "hand" && hand?.sourcePresent === true');
+     '        const lane = this.input?.sourceRegistry?.getLane?.(handedness) ?? null;\n        return lane?.ownerKind === "hand" && hand?.sourcePresent === true',
+     '        const lane = this.input?.sourceRegistry?.getLane?.(handedness) ?? null;\n        if (!this.isOpticalHandInteractionTrusted(handedness, hand))\n            return XR_SURFACE_PROXY_ELIGIBILITY.SOURCE_UNAVAILABLE;\n        return lane?.ownerKind === "hand" && hand?.sourcePresent === true');
  replaceExact(runtime,
      '            const interactionReady = this.reconcileHandLane(hand, nowMs);',
-     '            const interactionReady = this.reconcileHandLane(hand, nowMs)\\n                && this.isOpticalHandInteractionTrusted(handedness, hand);');
+     '            const interactionReady = this.reconcileHandLane(hand, nowMs)\n                && this.isOpticalHandInteractionTrusted(handedness, hand);');
  replaceExact(runtime,
-     '                && Number(hand?.validJoints ?? 0) > 0;\\n            if (manualSprawlEligible)',
-     '                && Number(hand?.validJoints ?? 0) > 0\\n                && this.isOpticalHandInteractionTrusted(handedness, hand);\\n            if (manualSprawlEligible)');
+     '                && Number(hand?.validJoints ?? 0) > 0;\n            if (manualSprawlEligible)',
+     '                && Number(hand?.validJoints ?? 0) > 0\n                && this.isOpticalHandInteractionTrusted(handedness, hand);\n            if (manualSprawlEligible)');
  // #endregion
 
 // #region Fist-to-sprawl: timed anatomical proof, not derivative-rate guess

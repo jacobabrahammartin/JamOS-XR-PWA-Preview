@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080b14">
+  <title>Jam OS XR Preview — Fresh Link</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.45 system-ui, sans-serif; }
+    body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #080b14; color: #f4f7ff; }
+    main { width: min(680px, calc(100% - 32px)); padding: 28px; border: 1px solid #34415f; border-radius: 20px; background: #10172a; box-shadow: 0 20px 80px #0008; }
+    h1 { margin-top: 0; font-size: 1.35rem; }
+    label { display:block; margin: 18px 0 6px; color:#aebcda; }
+    input { box-sizing:border-box; width:100%; padding:12px; border:1px solid #435273; border-radius:10px; background:#080d1a; color:#fff; }
+    button { margin: 18px 8px 0 0; padding: 12px 16px; border:0; border-radius:10px; background:#77e4ff; color:#07101b; font-weight:700; cursor:pointer; }
+    button.secondary { background:#c6a7ff; }
+    output { display:block; margin-top:18px; padding:12px; overflow-wrap:anywhere; color:#b8f6d0; }
+    small { color:#aebcda; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Jam OS XR PWA Preview — Fresh Link</h1>
+  <small>Creates a one-time cache-busting URL for Quest Browser and desktop/mobile testing.</small>
+  <label for="base">Preview URL</label>
+  <input id="base" value="https://jacobabrahammartin.github.io/JamOS-XR-PWA-Preview/">
+  <label for="route">Optional route or hash</label>
+  <input id="route" placeholder="#/home">
+  <button id="open">Open Fresh Preview</button>
+  <button id="hard" class="secondary">Hard Reset + Open</button>
+  <output id="result" aria-live="polite"></output>
+</main>
+<script>
+(() => {
+  const base = document.querySelector('#base');
+  const route = document.querySelector('#route');
+  const result = document.querySelector('#result');
+
+  const freshUrl = () => {
+    const target = new URL(base.value.trim());
+    const routeValue = route.value.trim();
+    const hashIndex = routeValue.indexOf('#');
+    const queryIndex = routeValue.indexOf('?');
+    const routeQuery = queryIndex >= 0 && (hashIndex < 0 || queryIndex < hashIndex)
+      ? routeValue.slice(queryIndex, hashIndex >= 0 ? hashIndex : undefined)
+      : '';
+    const routeHash = hashIndex >= 0 ? routeValue.slice(hashIndex) : (queryIndex < 0 ? routeValue : '');
+    new URLSearchParams(target.search).forEach((value, key) => target.searchParams.set(key, value));
+    new URLSearchParams(routeQuery.replace(/^\?/, '')).forEach((value, key) => target.searchParams.set(key, value));
+    target.searchParams.set('jamosFresh', String(Date.now()));
+    target.searchParams.set('jamosCacheMode', 'network-first');
+    target.hash = routeHash.replace(/^#/, '');
+    return target;
+  };
+
+  const openFresh = () => {
+    const target = freshUrl();
+    result.textContent = target.href;
+    window.open(target.href, '_blank', 'noopener,noreferrer');
+  };
+
+  const hardReset = async () => {
+    const registrations = await navigator.serviceWorker?.getRegistrations?.() ?? [];
+    await Promise.all(registrations
+      .filter(({ scope }) => scope.includes('JamOS-XR-PWA-Preview') || scope.includes(location.origin))
+      .map(registration => registration.unregister()));
+    const keys = await caches?.keys?.() ?? [];
+    await Promise.all(keys
+      .filter(key => /jamos|workbox|vite|precache|cache/i.test(key))
+      .map(key => caches.delete(key)));
+    openFresh();
+  };
+
+  document.querySelector('#open').addEventListener('click', openFresh);
+  document.querySelector('#hard').addEventListener('click', () => { hardReset().catch(openFresh); });
+})();
+</script>
+</body>
+</html>

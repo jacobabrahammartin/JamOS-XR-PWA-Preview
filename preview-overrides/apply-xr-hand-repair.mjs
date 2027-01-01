@@ -148,11 +148,11 @@ replaceExact(handRenderer,
     "        this.coherenceIndexWorldPosition = new THREE.Vector3();\n" +
     "        this.coherenceGripQuaternion = new THREE.Quaternion();\n" +
     "        this.coherenceGripWorldQuaternion = new THREE.Quaternion();\n" +
-    "        this.coherenceGripWorldPosition = new THREE.Vector3();\\n" +
-    "        this.coherenceDefaultWristQuaternion = new THREE.Quaternion();\\n" +
-    "        this.coherenceOpticalWristInverse = new THREE.Quaternion();\\n" +
-    "        this.coherenceOpticalJointQuaternion = new THREE.Quaternion();\\n" +
-    "        this.coherenceOpticalJointPosition = new THREE.Vector3();\\n" +
+    "        this.coherenceGripWorldPosition = new THREE.Vector3();\n" +
+    "        this.coherenceDefaultWristQuaternion = new THREE.Quaternion();\n" +
+    "        this.coherenceOpticalWristInverse = new THREE.Quaternion();\n" +
+    "        this.coherenceOpticalJointQuaternion = new THREE.Quaternion();\n" +
+    "        this.coherenceOpticalJointPosition = new THREE.Vector3();\n" +
     "        this.coherenceJointPose = new Map();");
 replaceSection(handRenderer,
     "    commitCompleteVisualRig(entry, state, controller, relationshipDt) {",

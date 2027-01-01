@@ -93,12 +93,16 @@ jobs:
           set -euo pipefail
           node preview/preview-overrides/apply-xr-guidance-next-pass.mjs source
           node preview/preview-overrides/apply-xr-guidance-production-pass.mjs source
+          node preview/preview-overrides/apply-xr-accessibility-voice-pass.mjs source
           node --check source/site/src/main.js
+          node --check source/site/src/XRSemanticBridge.js
+          node --check source/site/src/xr/voice/XRVoiceSessionCoordinator.js
+          node --check source/site/src/xr/voice/XRLocalVoiceOutputTransport.js
           node --check source/site/src/XRGuidanceRuntime.js
           node --check source/site/src/SpatialSectionTutorialGuide.js
           node --check source/site/src/XRAgentGuidancePresenter.js
           node --check source/site/src/xr/presenters/XRAgentTTSDeactivatePanelPresenter.js
-          node --test preview/tests/xr-guidance-next-pass.test.mjs preview/tests/xr-guidance-production.test.mjs source/tests/xr-environmental-controls-input.test.mjs source/tests/xr-guidance-voice.test.mjs
+          node --test preview/tests/xr-guidance-next-pass.test.mjs preview/tests/xr-guidance-production.test.mjs preview/tests/xr-accessibility-voice.test.mjs source/tests/xr-environmental-controls-input.test.mjs source/tests/xr-guidance-voice.test.mjs
       - name: Apply PWA capture toggle
         run: |
           cp preview/preview-overrides/JamOSCaptureRecorder.js source/site/src/JamOSCaptureRecorder.js

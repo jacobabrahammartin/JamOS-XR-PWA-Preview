@@ -196,6 +196,9 @@ test('held hand follows current controller grip when optical joints jump to floo
         gripPoseQuaternion: new THREE.Quaternion(),
     };
     assert.equal(renderer.isControllerHeldSamplePlausible(state, controller), true);
+    assert.equal(renderer.controllerGrasp.classifyHeldOpticalTrust(
+        renderer.controllerGrasp.getState('right'), state, controller,
+    ), 'trusted');
     renderer.captureControllerHeldPose(entry, state, controller);
     controller.gripPosePosition.set(0.35, 1.2, 0);
     joints.get('wrist').position.set(0, 0, 0);
@@ -240,4 +243,38 @@ test('controller anchors articulated hand on the first frame even when optical w
     assert.ok(boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3())
         .distanceTo(controller.gripPosePosition) < 0.2);
     assert.equal(entry.committedVisualPoseEpoch, 1);
+});
+
+test('optical floor jump retains held ownership and blocks raw hand gestures', () => {
+    const renderer = new XRHolographicHandRenderer({ scene: null, presentationAuthority: null });
+    const solver = renderer.controllerGrasp;
+    const state = solver.getState('right');
+    const joints = new Map();
+    for (const name of XR_HAND_JOINTS)
+        joints.set(name, { valid: true, position: new THREE.Vector3(0.02, 1.02, 0), quaternion: new THREE.Quaternion() });
+    joints.get('wrist').position.set(0, 1, 0);
+    joints.get('index-finger-metacarpal').position.set(0.04, 1.03, 0);
+    joints.get('pinky-finger-metacarpal').position.set(-0.04, 1.03, 0);
+    joints.get('middle-finger-metacarpal').position.set(0, 1.04, 0);
+    joints.get('index-finger-tip').position.set(0.08, 1.04, -0.04);
+    const hand = { handedness: 'right', sourcePresent: true,
+        visualRigState: XR_HAND_VISUAL_RIG_STATE.COMPLETE_CURRENT,
+        visualRigSourceEpoch: 1, validJoints: XR_HAND_JOINTS.length, joints };
+    const controller = { sourcePresent: true, gripPosePhase: 'tracked',
+        gripPosePosition: new THREE.Vector3(0, 1, 0),
+        gripPoseQuaternion: new THREE.Quaternion() };
+    assert.equal(solver.classifyHeldOpticalTrust(state, hand, controller), 'trusted');
+    state.heldPresentation.physical.state = 'held';
+    for (const joint of joints.values()) joint.position.y -= 1;
+    assert.equal(solver.computeLabPhysicalRelationship(state, hand, controller, 500), true);
+    assert.equal(state.heldPresentation.physical.state, 'held');
+    assert.equal(state.heldPresentation.physical.opticalTrust, 'untrusted');
+
+    const runtime = Object.create(XRImmersiveHandRuntimeAuthority.prototype);
+    runtime.input = { sourceRegistry: { getLane: () => ({ controllerPresent: true }) } };
+    runtime.holographicHands = renderer;
+    assert.equal(runtime.isOpticalHandInteractionTrusted('right', hand), false);
+    for (const joint of joints.values()) joint.position.y += 1;
+    assert.equal(solver.classifyHeldOpticalTrust(state, hand, controller), 'trusted');
+    assert.equal(runtime.isOpticalHandInteractionTrusted('right', hand), true);
 });

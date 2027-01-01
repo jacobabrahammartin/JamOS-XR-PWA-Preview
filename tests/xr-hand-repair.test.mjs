@@ -207,3 +207,37 @@ test('held hand follows current controller grip when optical joints jump to floo
     controller.controllerSourceEpoch = 3;
     assert.equal(renderer.commitControllerHeldContinuity(entry, state, controller), false);
 });
+
+test('controller anchors articulated hand on the first frame even when optical wrist is at floor', () => {
+    const renderer = new XRHolographicHandRenderer({ scene: null, presentationAuthority: null });
+    const root = new THREE.Group();
+    const jointParent = new THREE.Group();
+    root.add(jointParent);
+    const boneByJointName = new Map();
+    const joints = new Map();
+    for (let i = 0; i < XR_HAND_JOINTS.length; i++) {
+        const name = XR_HAND_JOINTS[i];
+        const bone = new THREE.Bone();
+        jointParent.add(bone);
+        boneByJointName.set(name, bone);
+        joints.set(name, {
+            valid: true,
+            position: new THREE.Vector3((i % 5) * 0.012, 0.012 * i, -0.02),
+            quaternion: new THREE.Quaternion(),
+        });
+    }
+    joints.get('wrist').position.set(0, 0, 0);
+    joints.get('index-finger-tip').position.set(0.08, 0.04, -0.05);
+    const entry = { side: 'right', root, jointParent, boneByJointName };
+    const state = { sourcePresent: true, visualRigSourceEpoch: 1, visualPoseEpoch: 1, joints };
+    const controller = {
+        sourcePresent: true, gripPosePhase: 'tracked', controllerSourceEpoch: 1,
+        gripPosePosition: new THREE.Vector3(0.25, 1.25, 0),
+        gripPoseQuaternion: new THREE.Quaternion(),
+    };
+    assert.equal(renderer.isControllerHeldSamplePlausible(state, controller), false);
+    assert.equal(renderer.commitCompleteVisualRig(entry, state, controller, 1 / 72), 'controller-held-articulated');
+    assert.ok(boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3())
+        .distanceTo(controller.gripPosePosition) < 0.2);
+    assert.equal(entry.committedVisualPoseEpoch, 1);
+});

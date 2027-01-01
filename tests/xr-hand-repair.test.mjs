@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
+import * as THREE from '../../source/node_modules/three/build/three.module.js';
 
 import { XRInputSourceRegistry } from '../../source/site/src/xr/input/XRInputSourceRegistry.js';
 import {

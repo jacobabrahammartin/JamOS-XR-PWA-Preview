@@ -171,47 +171,7 @@ test('spatial coherence rejects floor-offset and collapsed controller-held hand 
     assert.equal(renderer.isCollapsedVisualRig(entry), true);
 });
 
-test('held hand follows current controller grip when optical joints jump to floor', () => {
-    const renderer = new XRHolographicHandRenderer({ scene: null, presentationAuthority: null });
-    const root = new THREE.Group();
-    const jointParent = new THREE.Group();
-    root.add(jointParent);
-    const boneByJointName = new Map();
-    const joints = new Map();
-    for (let i = 0; i < XR_HAND_JOINTS.length; i++) {
-        const name = XR_HAND_JOINTS[i];
-        const bone = new THREE.Bone();
-        bone.position.set(0.01 * (i % 5), 1 + 0.01 * i, -0.04);
-        jointParent.add(bone);
-        boneByJointName.set(name, bone);
-        joints.set(name, { valid: true, position: bone.position.clone(), quaternion: new THREE.Quaternion() });
-    }
-    joints.get('wrist').position.set(0, 1, 0);
-    joints.get('index-finger-tip').position.set(0.08, 1.04, -0.05);
-    const entry = { side: 'right', root, jointParent, boneByJointName };
-    const state = { sourcePresent: true, visualRigSourceEpoch: 4, visualPoseEpoch: 7, joints };
-    const controller = {
-        sourcePresent: true, gripPosePhase: 'tracked', controllerSourceEpoch: 2,
-        gripPosePosition: new THREE.Vector3(0, 1, 0),
-        gripPoseQuaternion: new THREE.Quaternion(),
-    };
-    assert.equal(renderer.isControllerHeldSamplePlausible(state, controller), true);
-    assert.equal(renderer.controllerGrasp.classifyHeldOpticalTrust(
-        renderer.controllerGrasp.getState('right'), state, controller,
-    ), 'trusted');
-    renderer.captureControllerHeldPose(entry, state, controller);
-    controller.gripPosePosition.set(0.35, 1.2, 0);
-    joints.get('wrist').position.set(0, 0, 0);
-    joints.get('index-finger-tip').position.set(0, 0, 0);
-    assert.equal(renderer.isControllerHeldSamplePlausible(state, controller), false);
-    assert.equal(renderer.commitCompleteVisualRig(entry, state, controller, 1 / 72), 'controller-held-continuity');
-    assert.equal(entry.committedVisualPoseEpoch, 7);
-    assert.ok(boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3()).distanceTo(controller.gripPosePosition) < 0.001);
-    controller.controllerSourceEpoch = 3;
-    assert.equal(renderer.commitControllerHeldContinuity(entry, state, controller), false);
-});
-
-test('controller anchors articulated hand on the first frame even when optical wrist is at floor', () => {
+function buildControllerAttachedHand(side = 'right') {
     const renderer = new XRHolographicHandRenderer({ scene: null, presentationAuthority: null });
     const root = new THREE.Group();
     const jointParent = new THREE.Group();
@@ -225,24 +185,117 @@ test('controller anchors articulated hand on the first frame even when optical w
         boneByJointName.set(name, bone);
         joints.set(name, {
             valid: true,
-            position: new THREE.Vector3((i % 5) * 0.012, 0.012 * i, -0.02),
+            position: new THREE.Vector3((i % 5) * 0.008, 1.01 + i * 0.002, -0.025),
             quaternion: new THREE.Quaternion(),
         });
     }
-    joints.get('wrist').position.set(0, 0, 0);
-    joints.get('index-finger-tip').position.set(0.08, 0.04, -0.05);
-    const entry = { side: 'right', root, jointParent, boneByJointName };
-    const state = { sourcePresent: true, visualRigSourceEpoch: 1, visualPoseEpoch: 1, joints };
+    joints.get('wrist').position.set(0, 1, 0);
+    joints.get('index-finger-metacarpal').position.set(0.04, 1.03, -0.01);
+    joints.get('middle-finger-metacarpal').position.set(0, 1.04, -0.01);
+    joints.get('pinky-finger-metacarpal').position.set(-0.04, 1.03, -0.01);
+    joints.get('index-finger-tip').position.set(0.08, 1.04, -0.05);
+    const entry = { side, root, jointParent, boneByJointName };
+    const hand = {
+        handedness: side, sourcePresent: true,
+        visualRigState: XR_HAND_VISUAL_RIG_STATE.COMPLETE_CURRENT,
+        visualRigSourceEpoch: 4, visualPoseEpoch: 7,
+        validJoints: XR_HAND_JOINTS.length, joints,
+    };
     const controller = {
-        sourcePresent: true, gripPosePhase: 'tracked', controllerSourceEpoch: 1,
-        gripPosePosition: new THREE.Vector3(0.25, 1.25, 0),
+        handedness: side, sourcePresent: true,
+        gripPosePhase: 'tracked', controllerSourceEpoch: 2,
+        gripPosePosition: new THREE.Vector3(0, 1, 0),
         gripPoseQuaternion: new THREE.Quaternion(),
     };
-    assert.equal(renderer.isControllerHeldSamplePlausible(state, controller), false);
-    assert.equal(renderer.commitCompleteVisualRig(entry, state, controller, 1 / 72), 'controller-held-articulated');
-    assert.ok(boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3())
-        .distanceTo(controller.gripPosePosition) < 0.2);
-    assert.equal(entry.committedVisualPoseEpoch, 1);
+    const grasp = renderer.controllerGrasp.getState(side);
+    grasp.heldPresentation.physical.state = 'held';
+    grasp.heldPresentation.physical.opticalTrust = 'trusted';
+    return { renderer, entry, hand, controller, grasp };
+}
+
+test('one fixed wrist attachment follows controller translation and rotation despite optical drift', () => {
+    const { renderer, entry, hand, controller } = buildControllerAttachedHand();
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'controller-held-fixed-attachment');
+    const attachment = renderer.controllerHeldAttachment;
+    assert.equal(attachment.getDiagnostics('right').anchorCount, 1);
+    const initialWrist = entry.boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3());
+    assert.ok(initialWrist.distanceTo(controller.gripPosePosition) < 0.001);
+
+    // Move the physical controller while Quest's optical wrist remains stale.
+    controller.gripPosePosition.set(0.45, 1.42, -0.32);
+    controller.gripPoseQuaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    hand.joints.get('wrist').position.set(0.03, 1.01, -0.01);
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'controller-held-retained-articulation');
+    const wrist = entry.boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3());
+    assert.ok(wrist.distanceTo(controller.gripPosePosition) < 0.001);
+    assert.ok(entry.boneByJointName.get('wrist').getWorldQuaternion(new THREE.Quaternion())
+        .angleTo(controller.gripPoseQuaternion) < 0.001);
+    assert.equal(attachment.getDiagnostics('right').anchorCount, 1);
+
+    // The tracked wrist jitters near its expected position. The attachment
+    // stays fixed, while relative finger articulation is allowed to change.
+    const originalFinger = entry.boneByJointName.get('index-finger-tip')
+        .getWorldPosition(new THREE.Vector3());
+    const oldWrist = hand.joints.get('wrist').position.clone();
+    for (const joint of hand.joints.values()) {
+        joint.position.sub(oldWrist).applyQuaternion(controller.gripPoseQuaternion)
+            .add(controller.gripPosePosition);
+    }
+    hand.joints.get('index-finger-tip').position.y += 0.018;
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'controller-held-fixed-attachment');
+    assert.ok(entry.boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3())
+        .distanceTo(controller.gripPosePosition) < 0.001);
+    assert.ok(entry.boneByJointName.get('index-finger-tip').getWorldPosition(new THREE.Vector3())
+        .distanceTo(originalFinger) > 0.005);
+    assert.equal(attachment.getDiagnostics('right').anchorCount, 1);
+});
+
+test('a floor jump or collapsed optical cohort never relocates the attached GLB skeleton', () => {
+    const { renderer, entry, hand, controller, grasp } = buildControllerAttachedHand();
+    renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72);
+    controller.gripPosePosition.set(0.27, 1.31, -0.1);
+    for (const joint of hand.joints.values()) {
+        joint.position.set(0, 0, 0);
+    }
+    grasp.heldPresentation.physical.opticalTrust = 'untrusted';
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'controller-held-retained-articulation');
+    assert.ok(entry.boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3())
+        .distanceTo(controller.gripPosePosition) < 0.001);
+    assert.ok(entry.boneByJointName.get('index-finger-tip').getWorldPosition(new THREE.Vector3())
+        .distanceTo(entry.boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3())) > 0.035);
+});
+
+test('a real set-down unlocks wrist and source migration invalidates cached attachment', () => {
+    const { renderer, entry, hand, controller, grasp } = buildControllerAttachedHand();
+    renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72);
+    controller.controllerSourceEpoch = 3;
+    grasp.heldPresentation.physical.opticalTrust = 'untrusted';
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'withheld-controller-held-awaiting-credible-anchor');
+    assert.equal(renderer.controllerHeldAttachment.getDiagnostics('right').calibrated, false);
+
+    grasp.heldPresentation.physical.state = 'released';
+    for (const joint of hand.joints.values()) {
+        joint.position.add(new THREE.Vector3(0.8, 0.1, 0.2));
+    }
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'tracked-complete-live-free');
+    assert.ok(entry.boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3())
+        .distanceTo(hand.joints.get('wrist').position) < 0.001);
+});
+
+test('unresolved held relationship cannot render a floor-positioned false hand', () => {
+    const { renderer, entry, hand, controller, grasp } = buildControllerAttachedHand();
+    grasp.heldPresentation.physical.state = 'unknown';
+    for (const joint of hand.joints.values())
+        joint.position.y -= 1;
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'withheld-controller-relationship-unresolved');
+    assert.equal(entry.committedVisualPoseEpoch, -1);
 });
 
 test('optical floor jump retains held ownership and blocks raw hand gestures', () => {

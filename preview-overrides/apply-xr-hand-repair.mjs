@@ -336,6 +336,9 @@ replaceExact(runtime,
  replaceExact(runtime,
      '                && Number(hand?.validJoints ?? 0) > 0;\n            if (manualSprawlEligible)',
      '                && Number(hand?.validJoints ?? 0) > 0\n                && this.isOpticalHandInteractionTrusted(handedness, hand);\n            if (manualSprawlEligible)');
+ replaceExact(runtime,
+     '        const active = coexistence.handInteractionActive\n            && this.handSessionPresentationPhase === XR_HAND_SESSION_PRESENTATION_PHASE.ACTIVE;',
+     '        const active = coexistence.handInteractionActive\n            && this.isOpticalHandInteractionTrusted(handedness, handState)\n            && this.handSessionPresentationPhase === XR_HAND_SESSION_PRESENTATION_PHASE.ACTIVE;');
  // #endregion
 
 // #region Fist-to-sprawl: timed anatomical proof, not derivative-rate guess

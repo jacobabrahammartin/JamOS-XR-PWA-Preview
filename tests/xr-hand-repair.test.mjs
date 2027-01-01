@@ -243,6 +243,8 @@ test('one fixed wrist attachment follows controller translation and rotation des
         joint.position.sub(oldWrist).applyQuaternion(controller.gripPoseQuaternion)
             .add(controller.gripPosePosition);
     }
+    for (const joint of hand.joints.values())
+        joint.quaternion.copy(controller.gripPoseQuaternion);
     hand.joints.get('index-finger-tip').position.y += 0.018;
     assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
         'controller-held-fixed-attachment');

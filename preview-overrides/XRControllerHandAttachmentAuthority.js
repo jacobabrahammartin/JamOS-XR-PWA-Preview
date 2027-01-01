@@ -74,11 +74,8 @@ export class XRControllerHandAttachmentAuthority {
         this.inverseOpticalWrist = new THREE.Quaternion();
         this.anchoredWristPosition = new THREE.Vector3();
         this.anchoredWristQuaternion = new THREE.Quaternion();
-        this.expectedWristPosition = new THREE.Vector3();
-        this.expectedWristQuaternion = new THREE.Quaternion();
         this.worldJointPosition = new THREE.Vector3();
         this.worldJointQuaternion = new THREE.Quaternion();
-        this.relativeJointPosition = new THREE.Vector3();
         this.parentInverse = new THREE.Matrix4();
         this.poseMatrix = new THREE.Matrix4();
         this.poseScale = new THREE.Vector3();
@@ -175,8 +172,8 @@ export class XRControllerHandAttachmentAuthority {
             .normalize();
     }
 
-    sampleFingerArticulation(record, handState, controller, graspSolver, graspState) {
-        if (!this.hasCompleteCohort(this.currentEntry, handState)
+    sampleFingerArticulation(record, entry, handState, graspSolver, graspState) {
+        if (!this.hasCompleteCohort(entry, handState)
             || graspState?.heldPresentation?.physical?.opticalTrust !== "trusted"
             || graspSolver?.hasPlausibleHandGeometry?.(handState) !== true)
             return false;
@@ -269,10 +266,8 @@ export class XRControllerHandAttachmentAuthority {
         this.resolveAnchoredWrist(record, controller);
         // Only the optical-finger snapshot changes. The controller-to-wrist
         // position/quaternion never change during an established hold.
-        this.currentEntry = entry;
         const currentArticulation = geometryTrusted
-            && this.sampleFingerArticulation(record, handState, controller, graspSolver, graspState);
-        this.currentEntry = null;
+            && this.sampleFingerArticulation(record, entry, handState, graspSolver, graspState);
         if (!record.articulated) {
             record.lastReason = "awaiting-first-credible-articulation";
             return XR_HELD_HAND_ATTACHMENT_RESULT.AWAITING_ARTICULATION;

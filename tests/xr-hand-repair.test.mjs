@@ -278,3 +278,31 @@ test('optical floor jump retains held ownership and blocks raw hand gestures', (
     assert.equal(solver.classifyHeldOpticalTrust(state, hand, controller), 'trusted');
     assert.equal(runtime.isOpticalHandInteractionTrusted('right', hand), true);
 });
+
+test('credible continuous separation releases held controller; source rebound cannot inherit trust', () => {
+    const renderer = new XRHolographicHandRenderer({ scene: null, presentationAuthority: null });
+    const solver = renderer.controllerGrasp;
+    const state = solver.getState('left');
+    const joints = new Map();
+    for (const name of XR_HAND_JOINTS)
+        joints.set(name, { valid: true, position: new THREE.Vector3(0.01, 1.02, 0), quaternion: new THREE.Quaternion() });
+    joints.get('wrist').position.set(0, 1, 0);
+    joints.get('index-finger-metacarpal').position.set(0.04, 1.03, 0);
+    joints.get('pinky-finger-metacarpal').position.set(-0.04, 1.03, 0);
+    joints.get('middle-finger-metacarpal').position.set(0, 1.04, 0);
+    joints.get('index-finger-tip').position.set(0.08, 1.04, -0.04);
+    const hand = { sourcePresent: true, visualRigSourceEpoch: 1, joints, validJoints: XR_HAND_JOINTS.length };
+    const controller = { sourcePresent: true, gripPosePhase: 'tracked',
+        gripPosePosition: new THREE.Vector3(0, 1, 0),
+        gripPoseQuaternion: new THREE.Quaternion() };
+    assert.equal(solver.classifyHeldOpticalTrust(state, hand, controller), 'trusted');
+    state.heldPresentation.physical.state = 'held';
+    for (let step = 1; step <= 12; step++) {
+        for (const joint of joints.values()) joint.position.x += 0.05;
+        solver.computeLabPhysicalRelationship(state, hand, controller, step * 100);
+    }
+    assert.equal(state.heldPresentation.physical.opticalTrust, 'trusted');
+    assert.equal(state.heldPresentation.physical.state, 'released');
+    hand.visualRigSourceEpoch = 2;
+    assert.equal(solver.classifyHeldOpticalTrust(state, hand, controller), 'untrusted');
+});

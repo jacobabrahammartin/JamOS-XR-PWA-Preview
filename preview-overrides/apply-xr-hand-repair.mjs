@@ -1,6 +1,6 @@
 // PWA Preview-only XR hand repair: operates on the pinned source checkout.
 // Preserves production source and the existing hand, bangle, ray and voxel owners.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = process.argv[2] ?? 'source';
@@ -369,4 +369,92 @@ replaceExact(pointer,
 // displayed reticle, so reversal retains visual continuity without new pose logic.
 // #endregion
 
-console.log('Applied scoped XR hand source, visibility, anatomical helper and pointer repair.');
+
+// #region Fixed grip-to-wrist authority and canonical full-rig render handoff
+// This final transform supersedes the previous continually recaptured grip
+// snapshot. Per-side attachment remains fixed until a genuine release or a
+// source-epoch transition; optical data can update finger articulation only.
+copyFileSync(
+    'preview/preview-overrides/XRControllerHandAttachmentAuthority.js',
+    join(root, 'site/src/xr/hands/XRControllerHandAttachmentAuthority.js'),
+);
+
+replaceExact(handRenderer,
+    'import { XRControllerHandGraspSolver } from "./XRControllerHandGraspSolver.js";',
+    'import { XRControllerHandGraspSolver } from "./XRControllerHandGraspSolver.js";\n' +
+    'import { XRControllerHandAttachmentAuthority, XR_HELD_HAND_ATTACHMENT_RESULT } from "./XRControllerHandAttachmentAuthority.js";');
+replaceExact(handRenderer,
+    '        this.controllerGrasp = new XRControllerHandGraspSolver();',
+    '        this.controllerGrasp = new XRControllerHandGraspSolver();\n' +
+    '        this.controllerHeldAttachment = new XRControllerHandAttachmentAuthority();');
+replaceExact(handRenderer,
+    '        this.controllerGrasp.reset?.();',
+    '        this.controllerGrasp.reset?.();\n' +
+    '        this.controllerHeldAttachment.resetAll();');
+
+replaceSection(handRenderer,
+    '    commitCompleteVisualRig(entry, state, controller, relationshipDt) {',
+    '    isControllerHeldSamplePlausible(state, controller) {',
+    [
+        '    commitCompleteVisualRig(entry, state, controller, relationshipDt) {',
+        '        const graspState = this.controllerGrasp.getState?.(entry.side);',
+        '        const physical = graspState?.heldPresentation?.physical?.state ?? "unknown";',
+        '        const heldResult = this.controllerHeldAttachment.commit(',
+        '            entry, state, controller, graspState, this.controllerGrasp,',
+        '        );',
+        '        if (heldResult !== XR_HELD_HAND_ATTACHMENT_RESULT.FREE) {',
+        '            const accepted = heldResult === XR_HELD_HAND_ATTACHMENT_RESULT.ATTACHED',
+        '                || heldResult === XR_HELD_HAND_ATTACHMENT_RESULT.RETAINED;',
+        '            entry.committedVisualRigSourceEpoch = accepted',
+        '                ? Number(state?.visualRigSourceEpoch ?? -1) : -1;',
+        '            entry.committedVisualPoseEpoch = accepted',
+        '                ? Number(state?.visualPoseEpoch ?? -1) : -1;',
+        '            return heldResult;',
+        '        }',
+        '',
+        '        // A controller pose by itself does not establish a hand grip.',
+        '        // Until ownership resolves, do not render a floor-jumped optical',
+        '        // pose as an entirely separate holographic hand.',
+        '        const controllerAvailable = controller?.sourcePresent === true',
+        '            && controller?.gripPosePhase === "tracked";',
+        '        if (controllerAvailable && physical !== "released") {',
+        '            entry.committedVisualRigSourceEpoch = -1;',
+        '            entry.committedVisualPoseEpoch = -1;',
+        '            return "withheld-controller-relationship-unresolved";',
+        '        }',
+        '',
+        '        const committed = this.controllerGrasp.commitTrackedVisualPose?.(',
+        '            entry, state, controller, relationshipDt,',
+        '        ) === true;',
+        '        const coherent = committed && this.isSpatiallyCoherent(entry, state)',
+        '            && !this.isCollapsedVisualRig(entry);',
+        '        if (coherent) {',
+        '            entry.committedVisualRigSourceEpoch = Number(state?.visualRigSourceEpoch ?? -1);',
+        '            entry.committedVisualPoseEpoch = Number(state?.visualPoseEpoch ?? -1);',
+        '            return "tracked-complete-live-free";',
+        '        }',
+        '        const rawCount = committed ? 0 : this.applyCompleteJointPose(entry, state);',
+        '        if (rawCount === XR_HAND_JOINTS.length',
+        '            && this.isSpatiallyCoherent(entry, state)',
+        '            && !this.isCollapsedVisualRig(entry)) {',
+        '            entry.committedVisualRigSourceEpoch = Number(state?.visualRigSourceEpoch ?? -1);',
+        '            entry.committedVisualPoseEpoch = Number(state?.visualPoseEpoch ?? -1);',
+        '            return "tracked-complete-raw-free";',
+        '        }',
+        '        entry.committedVisualRigSourceEpoch = -1;',
+        '        entry.committedVisualPoseEpoch = -1;',
+        '        return "withheld-incoherent-free-hand";',
+        '    }',
+        '',
+    ].join('\n'));
+replaceSection(handRenderer,
+    '    isControllerHeldSamplePlausible(state, controller) {',
+    '    withholdVisualRig(entry, state) {',
+    '');
+replaceExact(handRenderer,
+    '                sourceSuppressed: this.suppressedHandedness.has(side),',
+    '                sourceSuppressed: this.suppressedHandedness.has(side),\n' +
+    '                heldAttachment: this.controllerHeldAttachment.getDiagnostics(side),');
+// #endregion
+
+console.log('Applied scoped XR hand source, fixed grip attachment, anatomical helper and pointer repair.');

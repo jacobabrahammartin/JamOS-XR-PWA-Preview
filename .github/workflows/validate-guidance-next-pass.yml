@@ -45,6 +45,7 @@ jobs:
           node preview/preview-overrides/apply-xr-hand-repair.mjs source
           node preview/preview-overrides/apply-xr-wrist-mode-bridge.mjs source
           node preview/preview-overrides/apply-xr-guidance-next-pass.mjs source
+          node preview/preview-overrides/apply-xr-guidance-production-pass.mjs source
           node --check source/site/src/main.js
           node --check source/site/src/XRGuidanceRuntime.js
           node --check source/site/src/SpatialSectionTutorialGuide.js
@@ -52,5 +53,5 @@ jobs:
       - name: Regression verification
         run: |
           set -euo pipefail
-          node --test preview/tests/xr-guidance-next-pass.test.mjs source/tests/xr-environmental-controls-input.test.mjs source/tests/xr-guidance-voice.test.mjs
+          node --test preview/tests/xr-guidance-next-pass.test.mjs preview/tests/xr-guidance-production.test.mjs source/tests/xr-environmental-controls-input.test.mjs source/tests/xr-guidance-voice.test.mjs
           (cd source && node --test tests/*.test.mjs)

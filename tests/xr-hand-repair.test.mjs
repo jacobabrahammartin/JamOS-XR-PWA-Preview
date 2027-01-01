@@ -306,3 +306,21 @@ test('credible continuous separation releases held controller; source rebound ca
     hand.visualRigSourceEpoch = 2;
     assert.equal(solver.classifyHeldOpticalTrust(state, hand, controller), 'untrusted');
 });
+
+test('curled index remains eligible for a held-hand fist command', () => {
+    const solver = new XRHolographicHandRenderer({ scene: null, presentationAuthority: null }).controllerGrasp;
+    const state = solver.getState('right');
+    const joints = new Map([
+        ['wrist', { valid: true, position: new THREE.Vector3(0, 1, 0) }],
+        ['index-finger-tip', { valid: true, position: new THREE.Vector3(0.045, 1, 0) }],
+        ['index-finger-metacarpal', { valid: true, position: new THREE.Vector3(0.03, 1, 0) }],
+        ['pinky-finger-metacarpal', { valid: true, position: new THREE.Vector3(-0.03, 1, 0) }],
+    ]);
+    const hand = { visualRigSourceEpoch: 1, joints };
+    const controller = { gripPosePosition: new THREE.Vector3(0, 1, 0) };
+    assert.equal(solver.hasPlausibleHandGeometry(hand), true);
+    assert.equal(solver.classifyHeldOpticalTrust(state, hand, controller), 'trusted');
+    joints.get('index-finger-tip').position.set(0, 1, 0);
+    assert.equal(solver.hasPlausibleHandGeometry(hand), false);
+    assert.equal(solver.classifyHeldOpticalTrust(state, hand, controller), 'untrusted');
+});

@@ -390,7 +390,7 @@ replaceExact(handRenderer,
 replaceExact(handRenderer,
     '        this.controllerGrasp.reset?.();',
     '        this.controllerGrasp.reset?.();\n' +
-    '        this.controllerHeldAttachment.resetAll();');
+    '        this.controllerHeldAttachment.resetAll();', 2);
 
 replaceSection(handRenderer,
     '    commitCompleteVisualRig(entry, state, controller, relationshipDt) {',

@@ -322,6 +322,22 @@ replaceExact(runtime,
      "        physical.trackingLossEnteredAtMs = 0;\n        if (this.classifyHeldOpticalTrust(state, handState, controller) !== \"trusted\") {\n            physical.hasPrevious = false;\n            const retained = physical.state === \"held\" || physical.state === \"release-candidate\"\n                ? \"held\" : physical.state === \"released\" ? \"released\" : \"unknown\";\n            this.setPhysicalPresentationState(state, retained, \"optical-untrusted-retain-physical-owner\", now);\n            return true;\n        }\n\n        // Relationship classification needs wrist");
  // #endregion
 
+
+ // #region Prevent untrusted optical input from creating hand interaction starts
+ replaceExact(runtime,
+     '    getSurfaceProxyEligibility(handedness, hand) {',
+     "    isOpticalHandInteractionTrusted(handedness, hand) {\n        const lane = this.input?.sourceRegistry?.getLane?.(handedness);\n        if (lane?.controllerPresent !== true)\n            return hand?.sourcePresent === true;\n        return hand?.sourcePresent === true\n            && hand?.visualRigState === \"complete-current\"\n            && this.holographicHands?.controllerGrasp?.getState?.(handedness)\n                ?.heldPresentation?.physical?.opticalTrust === \"trusted\";\n    }\n\n    getSurfaceProxyEligibility(handedness, hand) {");
+ replaceExact(runtime,
+     '        const lane = this.input?.sourceRegistry?.getLane?.(handedness) ?? null;\\n        return lane?.ownerKind === "hand" && hand?.sourcePresent === true',
+     '        const lane = this.input?.sourceRegistry?.getLane?.(handedness) ?? null;\\n        if (!this.isOpticalHandInteractionTrusted(handedness, hand))\\n            return XR_SURFACE_PROXY_ELIGIBILITY.SOURCE_UNAVAILABLE;\\n        return lane?.ownerKind === "hand" && hand?.sourcePresent === true');
+ replaceExact(runtime,
+     '            const interactionReady = this.reconcileHandLane(hand, nowMs);',
+     '            const interactionReady = this.reconcileHandLane(hand, nowMs)\\n                && this.isOpticalHandInteractionTrusted(handedness, hand);');
+ replaceExact(runtime,
+     '                && Number(hand?.validJoints ?? 0) > 0;\\n            if (manualSprawlEligible)',
+     '                && Number(hand?.validJoints ?? 0) > 0\\n                && this.isOpticalHandInteractionTrusted(handedness, hand);\\n            if (manualSprawlEligible)');
+ // #endregion
+
 // #region Fist-to-sprawl: timed anatomical proof, not derivative-rate guess
 const sprawl = 'site/src/xr/hands/XRHandSprawlGestureResolver.js';
 replaceExact(sprawl, '    maxSprawlCommitMs: 160,', '    maxSprawlCommitMs: 220,');

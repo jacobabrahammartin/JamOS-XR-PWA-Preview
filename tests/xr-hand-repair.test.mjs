@@ -170,3 +170,40 @@ test('spatial coherence rejects floor-offset and collapsed controller-held hand 
     root.updateMatrixWorld(true);
     assert.equal(renderer.isCollapsedVisualRig(entry), true);
 });
+
+test('held hand follows current controller grip when optical joints jump to floor', () => {
+    const renderer = new XRHolographicHandRenderer({ scene: null, presentationAuthority: null });
+    const root = new THREE.Group();
+    const jointParent = new THREE.Group();
+    root.add(jointParent);
+    const boneByJointName = new Map();
+    const joints = new Map();
+    for (let i = 0; i < XR_HAND_JOINTS.length; i++) {
+        const name = XR_HAND_JOINTS[i];
+        const bone = new THREE.Bone();
+        bone.position.set(0.01 * (i % 5), 1 + 0.01 * i, -0.04);
+        jointParent.add(bone);
+        boneByJointName.set(name, bone);
+        joints.set(name, { valid: true, position: bone.position.clone(), quaternion: new THREE.Quaternion() });
+    }
+    joints.get('wrist').position.set(0, 1, 0);
+    joints.get('index-finger-tip').position.set(0.08, 1.04, -0.05);
+    const entry = { side: 'right', root, jointParent, boneByJointName };
+    const state = { sourcePresent: true, visualRigSourceEpoch: 4, visualPoseEpoch: 7, joints };
+    const controller = {
+        sourcePresent: true, gripPosePhase: 'tracked', controllerSourceEpoch: 2,
+        gripPosePosition: new THREE.Vector3(0, 1, 0),
+        gripPoseQuaternion: new THREE.Quaternion(),
+    };
+    assert.equal(renderer.isControllerHeldSamplePlausible(state, controller), true);
+    renderer.captureControllerHeldPose(entry, state, controller);
+    controller.gripPosePosition.set(0.35, 1.2, 0);
+    joints.get('wrist').position.set(0, 0, 0);
+    joints.get('index-finger-tip').position.set(0, 0, 0);
+    assert.equal(renderer.isControllerHeldSamplePlausible(state, controller), false);
+    assert.equal(renderer.commitCompleteVisualRig(entry, state, controller, 1 / 72), 'controller-held-continuity');
+    assert.equal(entry.committedVisualPoseEpoch, 7);
+    assert.ok(boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3()).distanceTo(controller.gripPosePosition) < 0.001);
+    controller.controllerSourceEpoch = 3;
+    assert.equal(renderer.commitControllerHeldContinuity(entry, state, controller), false);
+});

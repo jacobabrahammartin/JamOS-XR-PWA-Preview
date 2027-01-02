@@ -37,10 +37,14 @@ function getMaterials(object) {
 
 function relatedToHand(object) {
     const materials = Array.isArray(object.material) ? object.material : [object.material];
+    const skinnedHand = object.isSkinnedMesh === true
+        && object.skeleton?.bones?.some((bone) => bone.name === "wrist");
     if (object.userData?.__jamosHandPresenceModel === true
         || object.userData?.jamosXRHolographicHandPresentation === true
         || object.userData?.jamosXRHandVoxelMaterialization === true
-        || materials.some((m) => HAND_MATERIAL_NAMES.has(m?.name)))
+        || skinnedHand
+        || materials.some((m) => m?.name === "JamOSXRHolographicHandMaterial"
+            || m?.name === "JamOSXRHandVoxelMaterial"))
         return true;
     if (suspectName.test(object.name || "")) return true;
     for (let p = object.parent, depth = 0; p && depth < 5; p = p.parent, depth++)
@@ -94,10 +98,10 @@ export class XRHandSceneProvenanceAuthority {
             drawCount: 0,
             lastDrawAtMs: -1,
         };
-        const handler = (...args) => {
+        const handler = (renderer, scene, camera, geometry, material, group) => {
             entry.drawCount += 1;
             entry.lastDrawAtMs = performance.now();
-            previous?.apply(object, args);
+            previous?.call(object, renderer, scene, camera, geometry, material, group);
         };
         entry.handler = handler;
         object.onBeforeRender = handler;

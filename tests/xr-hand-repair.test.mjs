@@ -573,6 +573,42 @@ test('rapid re-grab after confirmed release uses fresh qualifying contact', () =
     handle.material.dispose();
 });
 
+test('quarantined optical hand cannot relocate an already calibrated held wrist', () => {
+    const { renderer, entry, hand, controller } = buildControllerAttachedHand();
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'controller-held-fixed-attachment');
+    controller.gripPosePosition.set(0.26, 1.28, -0.18);
+    hand.spatialCredibility = 'withheld';
+    hand.spatialCredibilityReason = 'discontinuous-origin-pose';
+    for (const joint of hand.joints.values()) joint.position.set(0, 0, 0);
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'controller-held-retained-articulation');
+    assert.ok(entry.boneByJointName.get('wrist').getWorldPosition(new THREE.Vector3())
+        .distanceTo(controller.gripPosePosition) < 0.001);
+});
+
+test('confirmed release restores independent trustworthy hand interaction', () => {
+    const runtime = Object.create(XRImmersiveHandRuntimeAuthority.prototype);
+    runtime.input = { sourceRegistry: {
+        getLane: () => ({ controllerPresent: true }),
+    } };
+    runtime.holographicHands = {
+        controllerGrasp: { getState: () => ({
+            heldPresentation: {
+                physical: { state: 'released', opticalTrust: 'untrusted' },
+            },
+        }) },
+    };
+    const hand = {
+        sourcePresent: true,
+        visualRigState: XR_HAND_VISUAL_RIG_STATE.COMPLETE_CURRENT,
+        spatialCredibility: 'trusted',
+    };
+    assert.equal(runtime.isOpticalHandInteractionTrusted('right', hand), true);
+    hand.spatialCredibility = 'withheld';
+    assert.equal(runtime.isOpticalHandInteractionTrusted('right', hand), false);
+});
+
 test('controller VFX overlays enroll once when profile mesh arrives after initial empty model', () => {
     const wire = new XRControllerWireframeVFXAuthority(null);
     const model = new THREE.Group();

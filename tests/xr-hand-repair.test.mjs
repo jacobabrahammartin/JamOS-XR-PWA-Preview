@@ -621,6 +621,25 @@ test('quarantined optical hand cannot relocate an already calibrated held wrist'
         .distanceTo(controller.gripPosePosition) < 0.001);
 });
 
+test('physical release clears calibrated wrist even without a subsequent visual commit', () => {
+    const { renderer, entry, hand, controller, grasp } = buildControllerAttachedHand();
+    renderer.started = true;
+    renderer.entries.set('right', entry);
+    assert.equal(renderer.commitCompleteVisualRig(entry, hand, controller, 1 / 72),
+        'controller-held-fixed-attachment');
+    assert.equal(renderer.controllerHeldAttachment.getDiagnostics('right').calibrated, true);
+
+    // Represent a confirmed release when the complete visual rig was not
+    // subsequently rendered (occlusion/quarantine). Ownership must invalidate
+    // the old grip anchor before the next pickup.
+    grasp.heldPresentation.physical.state = 'released';
+    renderer.controllerGrasp.observeControllerSourceIdentity = () => false;
+    renderer.controllerGrasp.observeTrackedRelationship = () => 1 / 72;
+    renderer.observeControllerRelationships([hand], [controller], 160);
+    assert.equal(renderer.controllerHeldAttachment.getDiagnostics('right').calibrated, false);
+    assert.equal(renderer.controllerHeldAttachment.getDiagnostics('right').articulated, false);
+});
+
 test('confirmed release restores independent trustworthy hand interaction', () => {
     const runtime = Object.create(XRImmersiveHandRuntimeAuthority.prototype);
     runtime.input = { sourceRegistry: {

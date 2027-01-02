@@ -88,6 +88,22 @@ jobs:
           node --check source/site/src/xr/hands/XRImmersiveHandRuntimeAuthority.js
           node --check source/site/src/xr/hands/XRWristControlPresenter.js
           node --test source/tests/xr-hand-controller-visual-authority.test.mjs source/tests/xr-wrist-controller-anchor.test.mjs source/tests/xr-wrist-mode-switch.test.mjs preview/tests/xr-hand-repair.test.mjs
+      - name: Apply XR reality presentation pass
+        run: |
+          set -euo pipefail
+          node preview/preview-overrides/apply-xr-reality-presentation.mjs source
+          node --check source/site/src/xr/presentation/XRRealityPresentationController.js
+          node --check source/site/src/xr/presentation/XRBoxArtFocusMaterial.js
+          node --check source/site/src/xr/presentation/XRGridFocusVeil.js
+          node --check source/site/src/xr/presentation/XRRealityBackdrop.js
+          node --check source/site/src/XRBackgroundManager.js
+          node --check source/site/src/JamOSXRAdapter.js
+          node --check source/site/src/main.js
+          node --check source/site/src/SectionVisualsSystem.js
+          node --check source/site/src/SkillsBackdropSystem.js
+          node --check source/site/src/xr/XRNativeSceneVisuals.js
+          node --check source/site/src/xr/presenters/XRIndexedBoxArtPresenter.js
+          JAMOS_SOURCE_PATH=source node --test preview/tests/xr-reality-presentation.test.mjs source/tests/xr-wrist-mode-switch.test.mjs
       - name: Integrate XR guidance input and anchored environmental UI
         run: |
           set -euo pipefail

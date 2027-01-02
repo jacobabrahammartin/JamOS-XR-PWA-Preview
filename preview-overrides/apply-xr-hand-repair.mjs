@@ -881,4 +881,19 @@ replaceExact(grasp,
     '        if (this.classifyHeldOpticalTrust(state, handState, controller) !== "trusted") {');
 // #endregion
 
+
+// #region Physical release invalidates grip calibration before visual rendering
+// The canonical release event owns attachment invalidation; it must not wait for
+// a complete, visible optical skeleton to be committed on a later XR frame.
+replaceExact(handRenderer,
+    '            const relationshipDt = this.controllerGrasp.observeTrackedRelationship?.(entry.side, state, controller, nowMs);\n' +
+    '            if (Number.isFinite(relationshipDt))',
+    '            const relationshipDt = this.controllerGrasp.observeTrackedRelationship?.(entry.side, state, controller, nowMs);\n' +
+    '            const physical = this.controllerGrasp.getState?.(entry.side)\n' +
+    '                ?.heldPresentation?.physical?.state ?? "unknown";\n' +
+    '            if (physical === "released" || physical === "unknown")\n' +
+    '                this.controllerHeldAttachment.resetSide(entry.side);\n' +
+    '            if (Number.isFinite(relationshipDt))');
+// #endregion
+
 console.log('Applied scoped XR hand source, fixed grip attachment, anatomical helper and pointer repair.');

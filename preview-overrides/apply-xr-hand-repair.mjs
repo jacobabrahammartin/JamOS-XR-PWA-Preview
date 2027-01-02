@@ -776,4 +776,20 @@ replaceExact(grasp,
     '                heldWrapEvidence: Number(state?.heldPresentation?.physical?.wrapEvidence ?? 0),');
 // #endregion
 
+
+// #region Released hands resume their independent, spatially credible input lane
+// Optical trust relative to an abandoned controller cannot veto genuine free
+// hand interaction after the relationship has definitively transitioned away.
+replaceExact(runtime,
+    '        if (lane?.controllerPresent !== true)\n' +
+    '            return hand?.sourcePresent === true;',
+    '        if (lane?.controllerPresent !== true)\n' +
+    '            return hand?.sourcePresent === true;\n' +
+    '        const physicalState = this.holographicHands?.controllerGrasp\n' +
+    '            ?.getState?.(handedness)?.heldPresentation?.physical?.state;\n' +
+    '        if (physicalState === "released")\n' +
+    '            return hand?.sourcePresent === true\n' +
+    '                && hand?.visualRigState === "complete-current";');
+// #endregion
+
 console.log('Applied scoped XR hand source, fixed grip attachment, anatomical helper and pointer repair.');

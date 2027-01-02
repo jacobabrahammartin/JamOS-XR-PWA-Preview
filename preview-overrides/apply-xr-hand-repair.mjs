@@ -457,4 +457,101 @@ replaceExact(handRenderer,
     '                heldAttachment: this.controllerHeldAttachment.getDiagnostics(side),');
 // #endregion
 
+
+// #region Canonical spatial credibility and event-driven hand provenance
+// The sampler remains the sole optical-pose source. A complete cohort is not
+// independently sufficient to authorize a visible world-space hand or gesture.
+copyFileSync(
+    'preview/preview-overrides/XRHandPoseCredibilityAuthority.js',
+    join(root, 'site/src/xr/hands/XRHandPoseCredibilityAuthority.js'),
+);
+copyFileSync(
+    'preview/preview-overrides/XRHandSceneProvenanceAuthority.js',
+    join(root, 'site/src/xr/hands/XRHandSceneProvenanceAuthority.js'),
+);
+
+const sampler = 'site/src/xr/hands/XRHandJointSampler.js';
+replaceExact(sampler, 'import * as THREE from "three";',
+    'import * as THREE from "three";\n' +
+    'import { XRHandPoseCredibilityAuthority } from "./XRHandPoseCredibilityAuthority.js";');
+replaceExact(sampler,
+    '    states = [this.left, this.right];',
+    '    states = [this.left, this.right];\n' +
+    '    poseCredibility = new XRHandPoseCredibilityAuthority(XR_HAND_JOINTS);');
+replaceExact(sampler,
+    '        sourcePresent: false,\n        phase: "unavailable",',
+    '        sourcePresent: false,\n' +
+    '        spatialCredibility: "withheld",\n' +
+    '        spatialCredibilityReason: "awaiting-current-hand",\n' +
+    '        spatialCredibilityEpoch: -1,\n' +
+    '        phase: "unavailable",');
+replaceExact(sampler,
+    '        this.updateVisualRigState(state);\n        const trackingSignalValid',
+    '        this.updateVisualRigState(state);\n' +
+    '        this.poseCredibility.observe(state, nowMs);\n' +
+    '        const trackingSignalValid');
+replaceExact(sampler,
+    '            samplingMode: state.samplingMode,',
+    '            samplingMode: state.samplingMode,\n' +
+    '            spatialCredibility: state.spatialCredibility,\n' +
+    '            spatialCredibilityReason: state.spatialCredibilityReason,');
+replaceExact(sampler,
+    '    reset() {\n        this.detachSession();',
+    '    reset() {\n        this.poseCredibility.reset();\n' +
+    '        this.detachSession();');
+
+replaceExact(handRenderer,
+    'import { XRControllerHandAttachmentAuthority, XR_HELD_HAND_ATTACHMENT_RESULT } from "./XRControllerHandAttachmentAuthority.js";',
+    'import { XRControllerHandAttachmentAuthority, XR_HELD_HAND_ATTACHMENT_RESULT } from "./XRControllerHandAttachmentAuthority.js";\n' +
+    'import { XRHandSceneProvenanceAuthority } from "./XRHandSceneProvenanceAuthority.js";');
+replaceExact(handRenderer,
+    '        this.controllerHeldAttachment = new XRControllerHandAttachmentAuthority();',
+    '        this.controllerHeldAttachment = new XRControllerHandAttachmentAuthority();\n' +
+    '        this.handProvenance = new XRHandSceneProvenanceAuthority(scene);');
+replaceExact(handRenderer,
+    '            this.entries.set(side, entry);\n            this.scene?.add?.(entry.root);',
+    '            this.entries.set(side, entry);\n            this.scene?.add?.(entry.root);\n' +
+    '            this.handProvenance.watch(entry.skinnedMesh);');
+replaceExact(handRenderer,
+    '            && Number(handState?.visualPoseEpoch) > 0;',
+    '            && Number(handState?.visualPoseEpoch) > 0\n' +
+    '            && handState?.spatialCredibility !== "withheld";');
+
+replaceExact(handRenderer,
+    '        const poseSource = visualPresentationDormant\n' +
+    '            ? "visual-rig-dormant-dematerialized"\n' +
+    '            : this[updateMethod](entry, state, controller, entry.relationshipDt);',
+    '        const poseSource = state?.spatialCredibility === "withheld"\n' +
+    '            ? "withheld-spatial-pose-" + String(state?.spatialCredibilityReason ?? "unavailable")\n' +
+    '            : visualPresentationDormant\n' +
+    '                ? "visual-rig-dormant-dematerialized"\n' +
+    '                : this[updateMethod](entry, state, controller, entry.relationshipDt);\n' +
+    '        if (state?.spatialCredibility === "withheld") {\n' +
+    '            entry.committedVisualRigSourceEpoch = -1;\n' +
+    '            entry.committedVisualPoseEpoch = -1;\n' +
+    '        }');
+
+replaceExact(handRenderer,
+    '        entry.voxelPresenter?.update?.(sample, entry.root.visible, entry.visualAuthorization);',
+    '        entry.voxelPresenter?.update?.(sample, entry.root.visible, entry.visualAuthorization);\n' +
+    '        this.handProvenance.watch(entry.voxelPresenter?.voxelMesh);\n' +
+    '        this.handProvenance.observeHand(entry.side, state, entry,\n' +
+    '            this.controllerGrasp.getState?.(entry.side), nowMs);');
+
+replaceExact(handRenderer,
+    '                heldAttachment: this.controllerHeldAttachment.getDiagnostics(side),',
+    '                heldAttachment: this.controllerHeldAttachment.getDiagnostics(side),\n' +
+    '                handProvenance: this.handProvenance.getDiagnostics(),');
+replaceExact(handRenderer,
+    '        this.entries.clear();',
+    '        this.handProvenance.dispose();\n' +
+    '        this.entries.clear();');
+
+replaceExact(runtime,
+    '    isOpticalHandInteractionTrusted(handedness, hand) {\n        const lane',
+    '    isOpticalHandInteractionTrusted(handedness, hand) {\n' +
+    '        if (hand?.spatialCredibility === "withheld") return false;\n' +
+    '        const lane');
+// #endregion
+
 console.log('Applied scoped XR hand source, fixed grip attachment, anatomical helper and pointer repair.');

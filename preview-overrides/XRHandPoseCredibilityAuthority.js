@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { XR_HAND_JOINTS } from "./XRHandJointSampler.js";
 
 // #region Spatial credibility policy
 // The visual rig's COMPLETE_CURRENT cohort means complete, not physically
@@ -43,7 +42,8 @@ function createSide(side) {
 
 // #region Per-side optical-world-space evidence
 export class XRHandPoseCredibilityAuthority {
-    constructor() {
+    constructor(jointNames) {
+        this.jointNames = jointNames;
         this.sides = new Map([["left", createSide("left")], ["right", createSide("right")]]);
     }
 
@@ -80,14 +80,16 @@ export class XRHandPoseCredibilityAuthority {
     }
 
     isPlausibleCohort(hand) {
-        if (hand?.sourcePresent !== true || hand?.validJoints !== XR_HAND_JOINTS.length)
+        if (hand?.sourcePresent !== true || hand?.validJoints !== this.jointNames.length)
             return false;
-        if (!XR_HAND_JOINTS.every((name) => {
+        if (!this.jointNames.every((name) => {
             const joint = hand.joints?.get?.(name);
             return joint?.valid === true && finiteVector(joint.position)
                 && joint.quaternion?.isQuaternion === true
-                && [joint.quaternion.x, joint.quaternion.y, joint.quaternion.z, joint.quaternion.w]
-                    .every(Number.isFinite);
+                && Number.isFinite(joint.quaternion.x)
+                && Number.isFinite(joint.quaternion.y)
+                && Number.isFinite(joint.quaternion.z)
+                && Number.isFinite(joint.quaternion.w);
         }))
             return false;
 

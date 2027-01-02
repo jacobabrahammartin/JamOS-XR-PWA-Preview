@@ -792,4 +792,27 @@ replaceExact(runtime,
     '                && hand?.visualRigState === "complete-current";');
 // #endregion
 
+
+// #region Controller VFX: idempotent model enrollment at source/pose boundaries
+// The THREE XRControllerModelFactory loads profile descendants asynchronously.
+// Existing childadded observers remain primary. On source connection and the
+// first current grip pose, reconcile the root exactly once per transition so a
+// late profile cannot leave the original wireframe material uninstalled.
+replaceExact(raycaster,
+    '                this.controllerWireframeVFX.controllerConnected(i, controllerConnectedAtMs);\n' +
+    '                this.controllerEntryPresentation.controllerConnected(i, controllerConnectedAtMs);',
+    '                this.controllerWireframeVFX.controllerConnected(i, controllerConnectedAtMs);\n' +
+    '                this.controllerEntryPresentation.controllerConnected(i, controllerConnectedAtMs);\n' +
+    '                this.synchronizeControllerModelPresentation(i, controllerModel,\n' +
+    '                    "controller-source-connected", gripGroup);');
+replaceExact(raycaster,
+    '                if (nextGripPosePhase === XR_CONTROLLER_POSE_PHASE.TRACKED)\n' +
+    '                    this.controllerEntryPresentation.controllerPoseTracked(entry.index, nowMs);',
+    '                if (nextGripPosePhase === XR_CONTROLLER_POSE_PHASE.TRACKED) {\n' +
+    '                    this.synchronizeControllerModelPresentation(entry.index,\n' +
+    '                        entry.controllerModel, "controller-current-grip-pose", entry.gripGroup);\n' +
+    '                    this.controllerEntryPresentation.controllerPoseTracked(entry.index, nowMs);\n' +
+    '                }');
+// #endregion
+
 console.log('Applied scoped XR hand source, fixed grip attachment, anatomical helper and pointer repair.');

@@ -82,16 +82,16 @@ export class XRHandPoseCredibilityAuthority {
     isPlausibleCohort(hand) {
         if (hand?.sourcePresent !== true || hand?.validJoints !== this.jointNames.length)
             return false;
-        if (!this.jointNames.every((name) => {
+        for (const name of this.jointNames) {
             const joint = hand.joints?.get?.(name);
-            return joint?.valid === true && finiteVector(joint.position)
-                && joint.quaternion?.isQuaternion === true
-                && Number.isFinite(joint.quaternion.x)
-                && Number.isFinite(joint.quaternion.y)
-                && Number.isFinite(joint.quaternion.z)
-                && Number.isFinite(joint.quaternion.w);
-        }))
-            return false;
+            if (joint?.valid !== true || !finiteVector(joint.position)
+                || joint.quaternion?.isQuaternion !== true
+                || !Number.isFinite(joint.quaternion.x)
+                || !Number.isFinite(joint.quaternion.y)
+                || !Number.isFinite(joint.quaternion.z)
+                || !Number.isFinite(joint.quaternion.w))
+                return false;
+        }
 
         const wrist = hand.joints.get("wrist").position;
         const index = hand.joints.get("index-finger-tip").position;

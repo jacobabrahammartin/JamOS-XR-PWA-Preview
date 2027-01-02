@@ -570,6 +570,8 @@ replaceExact(grasp,
     '            wrapEvidence: 0,\n' +
     '            surfaceObservedAtMs: -1,\n' +
     '            surfaceModelRef: null,\n' +
+    '            surfaceCachedScore: 0,\n' +
+    '            surfaceCachedGap: Number.POSITIVE_INFINITY,\n' +
     '            surfaceLocalPalm: new THREE.Vector3(),\n' +
     '            surfaceLocalNormal: new THREE.Vector3(),\n' +
     '            supportingInput: 0,');
@@ -636,7 +638,11 @@ replaceExact(grasp,
         '            && nowMs - physical.surfaceObservedAtMs < 32',
         '            && physical.surfaceLocalPalm.distanceTo(this.physicalGripLocalPalm) < 0.007',
         '            && physical.surfaceLocalNormal.dot(this.physicalGripLocalNormal) > 0.985;',
-        '        if (cached) return physical.palmarContact;',
+        '        if (cached) {',
+        '            physical.palmarContact = physical.surfaceCachedScore;',
+        '            physical.palmarSurfaceGapMeters = physical.surfaceCachedGap;',
+        '            return physical.palmarContact;',
+        '        }',
         '',
         '        physical.surfaceObservedAtMs = nowMs;',
         '        physical.surfaceModelRef = controller.controllerModel;',
@@ -650,10 +656,16 @@ replaceExact(grasp,
         '        const hit = this.findHeldContactSurface(',
         '            state, this.contactStartWorld, this.contactTipWorld, 0.13,',
         '        );',
-        '        if (!hit) return 0;',
+        '        if (!hit) {',
+        '            physical.surfaceCachedScore = 0;',
+        '            physical.surfaceCachedGap = Number.POSITIVE_INFINITY;',
+        '            return 0;',
+        '        }',
         '        const gap = Math.max(0, this.contactHitDistance - 0.025);',
         '        physical.palmarSurfaceGapMeters = gap;',
         '        physical.palmarContact = THREE.MathUtils.clamp(1 - gap / 0.070, 0, 1);',
+        '        physical.surfaceCachedScore = physical.palmarContact;',
+        '        physical.surfaceCachedGap = gap;',
         '        return physical.palmarContact;',
         '    }',
         '',

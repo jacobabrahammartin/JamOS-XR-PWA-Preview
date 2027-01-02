@@ -554,4 +554,214 @@ replaceExact(runtime,
     '        const lane');
 // #endregion
 
+
+// #region Palmar controller surface evidence and fast credible release
+// Evidence is sampled from tracked XR joints, never the controller-anchored
+// visual hand. Keep this policy inside the EXISTING physical grasp solver.
+replaceExact(grasp,
+    'const LAB_PICKUP_HOLD_MS = 180;',
+    'const LAB_PICKUP_HOLD_MS = 90;');
+replaceExact(grasp,
+    '            motionCorrelation: 0,\n            supportingInput: 0,',
+    '            motionCorrelation: 0,\n' +
+    '            palmarContact: 0,\n' +
+    '            palmarSurfaceGapMeters: Number.POSITIVE_INFINITY,\n' +
+    '            palmFacing: 0,\n' +
+    '            wrapEvidence: 0,\n' +
+    '            surfaceObservedAtMs: -1,\n' +
+    '            surfaceModelRef: null,\n' +
+    '            surfaceLocalPalm: new THREE.Vector3(),\n' +
+    '            surfaceLocalNormal: new THREE.Vector3(),\n' +
+    '            supportingInput: 0,');
+replaceExact(grasp,
+    '        this.physicalControllerDelta = new THREE.Vector3();',
+    '        this.physicalControllerDelta = new THREE.Vector3();\n' +
+    '        this.physicalPalmNormal = new THREE.Vector3();\n' +
+    '        this.physicalPalmToGrip = new THREE.Vector3();\n' +
+    '        this.physicalGripLocalPalm = new THREE.Vector3();\n' +
+    '        this.physicalGripLocalNormal = new THREE.Vector3();');
+replaceExact(grasp,
+    '        physical.motionCorrelation = 0;\n        physical.supportingInput = 0;',
+    '        physical.motionCorrelation = 0;\n' +
+    '        physical.palmarContact = 0;\n' +
+    '        physical.palmarSurfaceGapMeters = Number.POSITIVE_INFINITY;\n' +
+    '        physical.palmFacing = 0;\n' +
+    '        physical.wrapEvidence = 0;\n' +
+    '        physical.supportingInput = 0;');
+replaceExact(grasp,
+    '            if (!object?.isMesh || !object.geometry)\n                return;\n            const position = object.geometry.getAttribute?.("position");',
+    '            if (!object?.isMesh || !object.geometry\n' +
+    '                || object.userData?.jamosXRControllerEntryOverlay === true\n' +
+    '                || object.userData?.jamosXRControllerEntryVoxel === true\n' +
+    '                || object.userData?.jamosXRControllerEntryMeshMap === true\n' +
+    '                || object.userData?.jamosXRControllerWireOverlay === true)\n' +
+    '                return;\n' +
+    '            const position = object.geometry.getAttribute?.("position");');
+
+replaceExact(grasp,
+    '    computeLabPhysicalRelationship(state, handState, controller, nowMs) {',
+    [
+        '    // #region Controller-facing palmar contact and wrap evidence',
+        '    measurePhysicalPalmarContact(state, handState, controller, nowMs) {',
+        '        const physical = state.heldPresentation.physical;',
+        '        physical.palmarContact = 0;',
+        '        physical.palmarSurfaceGapMeters = Number.POSITIVE_INFINITY;',
+        '        physical.palmFacing = 0;',
+        '        physical.wrapEvidence = 0;',
+        '        const middleMeta = handState?.joints?.get?.("middle-finger-metacarpal");',
+        '        if (!middleMeta?.valid || !middleMeta.quaternion?.isQuaternion',
+        '            || !this.hasCurrentGripPose(controller)) return 0;',
+        '',
+        '        // WebXR joint -Y is outward through the palmar surface. A dorsal',
+        '        // brush is not a controller grip; never infer this from the rendered GLB.',
+        '        this.physicalPalmNormal.set(0, -1, 0)',
+        '            .applyQuaternion(middleMeta.quaternion).normalize();',
+        '        this.physicalPalmToGrip.copy(controller.gripPosePosition)',
+        '            .sub(this.palmPosition);',
+        '        const gripDistance = this.physicalPalmToGrip.length();',
+        '        const facing = gripDistance > 1e-5',
+        '            ? this.physicalPalmNormal.dot(this.physicalPalmToGrip) / gripDistance : 0;',
+        '        physical.palmFacing = facing;',
+        '        if (gripDistance > 0.19 || facing < 0.12',
+        '            || !this.ensureControllerContactMeshCache(state, controller)) return 0;',
+        '',
+        '        this.gripWorldQuaternionInverse.copy(controller.gripPoseQuaternion).invert();',
+        '        this.physicalGripLocalPalm.copy(this.palmPosition)',
+        '            .sub(controller.gripPosePosition)',
+        '            .applyQuaternion(this.gripWorldQuaternionInverse);',
+        '        this.physicalGripLocalNormal.copy(this.physicalPalmNormal)',
+        '            .applyQuaternion(this.gripWorldQuaternionInverse);',
+        '        const cached = physical.surfaceModelRef === controller.controllerModel',
+        '            && physical.surfaceObservedAtMs >= 0',
+        '            && nowMs - physical.surfaceObservedAtMs < 32',
+        '            && physical.surfaceLocalPalm.distanceTo(this.physicalGripLocalPalm) < 0.007',
+        '            && physical.surfaceLocalNormal.dot(this.physicalGripLocalNormal) > 0.985;',
+        '        if (cached) return physical.palmarContact;',
+        '',
+        '        physical.surfaceObservedAtMs = nowMs;',
+        '        physical.surfaceModelRef = controller.controllerModel;',
+        '        physical.surfaceLocalPalm.copy(this.physicalGripLocalPalm);',
+        '        physical.surfaceLocalNormal.copy(this.physicalGripLocalNormal);',
+        '        this.contactStartWorld.copy(this.palmPosition)',
+        '            .addScaledVector(this.physicalPalmNormal, -0.025);',
+        '        this.contactTipWorld.copy(this.palmPosition)',
+        '            .addScaledVector(this.physicalPalmNormal, 0.105);',
+        '        controller.controllerModel.updateWorldMatrix(true, true);',
+        '        const hit = this.findHeldContactSurface(',
+        '            state, this.contactStartWorld, this.contactTipWorld, 0.13,',
+        '        );',
+        '        if (!hit) return 0;',
+        '        const gap = Math.max(0, this.contactHitDistance - 0.025);',
+        '        physical.palmarSurfaceGapMeters = gap;',
+        '        physical.palmarContact = THREE.MathUtils.clamp(1 - gap / 0.070, 0, 1);',
+        '        return physical.palmarContact;',
+        '    }',
+        '',
+        '    measurePhysicalFingerWrap(state, handState, controller) {',
+        '        const physical = state.heldPresentation.physical;',
+        '        let nearFingers = 0;',
+        '        for (const name of [',
+        '            "index-finger-tip", "middle-finger-tip",',
+        '            "ring-finger-tip", "pinky-finger-tip",',
+        '        ]) {',
+        '            const tip = handState?.joints?.get?.(name);',
+        '            if (tip?.valid && tip.position.distanceTo(controller.gripPosePosition) <= 0.12)',
+        '                nearFingers += 1;',
+        '        }',
+        '        const thumb = handState?.joints?.get?.("thumb-tip");',
+        '        const thumbDistance = thumb?.valid',
+        '            ? thumb.position.distanceTo(controller.gripPosePosition)',
+        '            : Number.POSITIVE_INFINITY;',
+        '        // Thumb controls may sit away from the handle. Do not demand a',
+        '        // particular finger button or a single authored closed-fist shape.',
+        '        const thumbEvidence = THREE.MathUtils.clamp((0.19 - thumbDistance) / 0.12, 0, 1);',
+        '        physical.wrapEvidence = nearFingers >= 2 && thumbEvidence > 0',
+        '            ? THREE.MathUtils.clamp((nearFingers / 4) * 0.65',
+        '                + thumbEvidence * 0.35, 0, 1)',
+        '            : 0;',
+        '        return physical.wrapEvidence;',
+        '    }',
+        '',
+        '    commitCrediblePalmarRelease(state, handState, controller, nowMs) {',
+        '        const physical = state.heldPresentation.physical;',
+        '        if (handState?.spatialCredibility !== "trusted"',
+        '            || (physical.state !== "held" && physical.state !== "release-candidate")',
+        '            || !this.hasPlausibleHandGeometry(handState)',
+        '            || !this.computeTrackedPalmFrame(',
+        '                handState, state.side, this.palmPosition, this.palmQuaternion))',
+        '            return false;',
+        '        const palmDistance = this.palmPosition.distanceTo(controller.gripPosePosition);',
+        '        const wristDistance = handState.joints.get("wrist").position',
+        '            .distanceTo(controller.gripPosePosition);',
+        '        this.measurePhysicalPalmarContact(state, handState, controller, nowMs);',
+        '        this.measurePhysicalFingerWrap(state, handState, controller);',
+        '        const separated = wristDistance >= 0.12 && palmDistance >= 0.13',
+        '            && physical.palmarContact < 0.18',
+        '            && (physical.wrapEvidence < 0.5 || palmDistance >= 0.19);',
+        '        if (!separated) return false;',
+        '        if (physical.state !== "release-candidate")',
+        '            this.setPhysicalPresentationState(state, "release-candidate",',
+        '                "palmar-contact-separated-release-candidate", nowMs);',
+        '        const age = this.physicalStateElapsedMs(physical, nowMs);',
+        '        if (age >= 45)',
+        '            this.setPhysicalPresentationState(state, "released",',
+        '                "credible-palmar-separation-release", nowMs);',
+        '        return true;',
+        '    }',
+        '    // #endregion',
+        '',
+        '    computeLabPhysicalRelationship(state, handState, controller, nowMs) {',
+        '',
+    ].join('\n'));
+
+replaceExact(grasp,
+    '        if (this.classifyHeldOpticalTrust(state, handState, controller) !== "trusted") {\n' +
+    '            physical.hasPrevious = false;',
+    '        if (this.classifyHeldOpticalTrust(state, handState, controller) !== "trusted") {\n' +
+    '            physical.hasPrevious = false;\n' +
+    '            if (this.commitCrediblePalmarRelease(state, handState, controller, now))\n' +
+    '                return true;');
+
+replaceExact(grasp,
+    '        const palmDistance = this.palmPosition.distanceTo(this.gripWorldPosition);\n' +
+    '        const distanceScore',
+    '        const palmDistance = this.palmPosition.distanceTo(this.gripWorldPosition);\n' +
+    '        this.measurePhysicalPalmarContact(state, handState, controller, now);\n' +
+    '        this.measurePhysicalFingerWrap(state, handState, controller);\n' +
+    '        const distanceScore');
+
+replaceExact(grasp,
+    '        const score = THREE.MathUtils.clamp(\n' +
+    '            distanceScore * 0.48\n' +
+    '            + enclosure * 0.34\n' +
+    '            + correlation * 0.12\n' +
+    '            + supportingInput * 0.06,',
+    '        const score = THREE.MathUtils.clamp(\n' +
+    '            physical.palmarContact * 0.45\n' +
+    '            + physical.wrapEvidence * 0.43\n' +
+    '            + correlation * 0.08\n' +
+    '            + supportingInput * 0.04,');
+
+replaceExact(grasp,
+    '        if (current === "held" || current === "release-candidate") {\n' +
+    '            if (score <= LAB_RELEASED_SCORE) {',
+    '        if (current === "held" || current === "release-candidate") {\n' +
+    '            if (this.commitCrediblePalmarRelease(state, handState, controller, now))\n' +
+    '                return true;\n' +
+    '            if (score <= LAB_RELEASED_SCORE) {');
+
+replaceExact(grasp,
+    '        if (score >= LAB_HELD_SCORE) {',
+    '        if (score >= 0.52 && physical.palmarContact >= 0.25\n' +
+    '            && physical.wrapEvidence >= 0.45) {');
+
+replaceExact(grasp,
+    '                heldPhysicalSupportingInput: Number(state?.heldPresentation?.physical?.supportingInput ?? 0),',
+    '                heldPhysicalSupportingInput: Number(state?.heldPresentation?.physical?.supportingInput ?? 0),\n' +
+    '                heldPalmarContact: Number(state?.heldPresentation?.physical?.palmarContact ?? 0),\n' +
+    '                heldPalmarSurfaceGapMeters: Number(state?.heldPresentation?.physical?.palmarSurfaceGapMeters ?? Number.POSITIVE_INFINITY),\n' +
+    '                heldPalmFacing: Number(state?.heldPresentation?.physical?.palmFacing ?? 0),\n' +
+    '                heldWrapEvidence: Number(state?.heldPresentation?.physical?.wrapEvidence ?? 0),');
+// #endregion
+
 console.log('Applied scoped XR hand source, fixed grip attachment, anatomical helper and pointer repair.');

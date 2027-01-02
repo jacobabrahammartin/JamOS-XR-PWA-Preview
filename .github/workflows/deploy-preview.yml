@@ -38,6 +38,12 @@ jobs:
         with:
           path: preview
           persist-credentials: false
+      - name: Stage preview-only Return-to-Web wrist asset
+        run: |
+          set -euo pipefail
+          mkdir -p source/site/assets/xr/wrist
+          cp preview/preview-overrides/xr-assets/wrist/JamOS_Web_Bangle_Button_Blurred_Glass.glb source/site/assets/xr/wrist/JamOS_Web_Bangle_Button_Blurred_Glass.glb
+          test -s source/site/assets/xr/wrist/JamOS_Web_Bangle_Button_Blurred_Glass.glb
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -74,6 +80,7 @@ jobs:
           git -C source apply ../preview/preview-overrides/xr-hand-live-pose.patch
           node preview/preview-overrides/apply-xr-hand-repair.mjs source
           node preview/preview-overrides/apply-xr-wrist-mode-bridge.mjs source
+          node preview/preview-overrides/apply-xr-wrist-return-web.mjs source
           node --check source/site/src/XRSessionManager.js
           node --check source/site/src/xr/input/XRInputSourceRegistry.js
           node --check source/site/src/XRInputRaycaster.js
@@ -104,6 +111,8 @@ jobs:
           node --check source/site/src/xr/XRNativeSceneVisuals.js
           node --check source/site/src/xr/presenters/XRIndexedBoxArtPresenter.js
           JAMOS_SOURCE_PATH=source node --test preview/tests/xr-reality-presentation.test.mjs source/tests/xr-wrist-mode-switch.test.mjs
+      - name: Validate lower Return-to-Web bangle control
+        run: node preview/preview-overrides/xr-wrist-return-web.test.mjs
       - name: Integrate XR guidance input and anchored environmental UI
         run: |
           set -euo pipefail

@@ -531,6 +531,19 @@ test('palm contact and fingertips on the same side of the controller are not an 
     handle.material.dispose();
 });
 
+test('spatially quarantined hand cannot invent a controller pickup', () => {
+    const { solver, hand, controller, handle } = buildPhysicalPalmTest();
+    const state = solver.getState('right');
+    hand.spatialCredibility = 'withheld';
+    solver.computeLabPhysicalRelationship(state, hand, controller, 100);
+    assert.equal(state.heldPresentation.physical.state, 'unknown');
+    hand.spatialCredibility = 'trusted';
+    solver.computeLabPhysicalRelationship(state, hand, controller, 130);
+    assert.equal(state.heldPresentation.physical.state, 'pickup-candidate');
+    handle.geometry.dispose();
+    handle.material.dispose();
+});
+
 test('real controller surface plus palmar-facing wrap establishes a stationary grip', () => {
     const { solver, hand, controller, handle } = buildPhysicalPalmTest();
     const state = solver.getState('right');

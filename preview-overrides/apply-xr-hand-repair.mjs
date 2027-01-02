@@ -862,4 +862,23 @@ replaceExact(handRenderer,
     '            entry.committedVisualRigSourceEpoch = -1;');
 // #endregion
 
+
+// #region Spatial quarantine must also prevent acquisition of a false grab
+// A withheld optical pose may preserve an existing legitimate hold but may not
+// establish a new hand/controller relationship.
+replaceExact(grasp,
+    '        physical.trackingLossEnteredAtMs = 0;\n' +
+    '        if (this.classifyHeldOpticalTrust(state, handState, controller) !== "trusted") {',
+    '        physical.trackingLossEnteredAtMs = 0;\n' +
+    '        if (handState?.spatialCredibility === "withheld") {\n' +
+    '            physical.hasPrevious = false;\n' +
+    '            const retained = physical.state === "held" || physical.state === "release-candidate"\n' +
+    '                ? "held" : physical.state === "released" ? "released" : "unknown";\n' +
+    '            this.setPhysicalPresentationState(state, retained,\n' +
+    '                "spatial-pose-quarantined-retain-physical-owner", now);\n' +
+    '            return true;\n' +
+    '        }\n' +
+    '        if (this.classifyHeldOpticalTrust(state, handState, controller) !== "trusted") {');
+// #endregion
+
 console.log('Applied scoped XR hand source, fixed grip attachment, anatomical helper and pointer repair.');

@@ -498,7 +498,7 @@ function buildPhysicalPalmTest() {
     for (const name of [
         'index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip',
         'thumb-tip',
-    ]) positions.get(name).position.set(0.015, 1.03, 0.035);
+    ]) positions.get(name).position.set(0.015, 1.03, -0.015);
     positions.get('thumb-tip').position.set(-0.03, 1.025, 0.02);
     return { renderer, solver: renderer.controllerGrasp, hand, controller, model, handle };
 }
@@ -510,6 +510,20 @@ test('controller palm brush without curled fingers is never a physical pickup', 
     ]) hand.joints.get(name).position.z = 0.25;
     const state = solver.getState('right');
     assert.equal(solver.computeLabPhysicalRelationship(state, hand, controller, 100), true);
+    assert.ok(state.heldPresentation.physical.palmarContact > 0.2);
+    assert.equal(state.heldPresentation.physical.wrapEvidence, 0);
+    assert.notEqual(state.heldPresentation.physical.state, 'held');
+    handle.geometry.dispose();
+    handle.material.dispose();
+});
+
+test('palm contact and fingertips on the same side of the controller are not an enclosure', () => {
+    const { solver, hand, controller, handle } = buildPhysicalPalmTest();
+    for (const name of [
+        'index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip',
+    ]) hand.joints.get(name).position.z = 0.035;
+    const state = solver.getState('right');
+    solver.computeLabPhysicalRelationship(state, hand, controller, 100);
     assert.ok(state.heldPresentation.physical.palmarContact > 0.2);
     assert.equal(state.heldPresentation.physical.wrapEvidence, 0);
     assert.notEqual(state.heldPresentation.physical.state, 'held');

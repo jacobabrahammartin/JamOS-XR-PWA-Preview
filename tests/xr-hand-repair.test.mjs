@@ -538,6 +538,41 @@ test('fast credible palmar separation releases without stale controller attachme
     handle.material.dispose();
 });
 
+test('finger movement and sprawl do not release a palm contacting the controller', () => {
+    const { solver, hand, controller, handle } = buildPhysicalPalmTest();
+    const state = solver.getState('right');
+    solver.computeLabPhysicalRelationship(state, hand, controller, 100);
+    solver.computeLabPhysicalRelationship(state, hand, controller, 210);
+    assert.equal(state.heldPresentation.physical.state, 'held');
+    for (const name of [
+        'index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip', 'thumb-tip',
+    ]) hand.joints.get(name).position.z = 0.25;
+    solver.computeLabPhysicalRelationship(state, hand, controller, 400);
+    solver.computeLabPhysicalRelationship(state, hand, controller, 850);
+    assert.equal(state.heldPresentation.physical.state, 'held');
+    handle.geometry.dispose();
+    handle.material.dispose();
+});
+
+test('rapid re-grab after confirmed release uses fresh qualifying contact', () => {
+    const { solver, hand, controller, handle } = buildPhysicalPalmTest();
+    const state = solver.getState('right');
+    solver.computeLabPhysicalRelationship(state, hand, controller, 100);
+    solver.computeLabPhysicalRelationship(state, hand, controller, 210);
+    assert.equal(state.heldPresentation.physical.state, 'held');
+    for (const joint of hand.joints.values()) joint.position.z += 0.21;
+    solver.computeLabPhysicalRelationship(state, hand, controller, 260);
+    solver.computeLabPhysicalRelationship(state, hand, controller, 315);
+    assert.equal(state.heldPresentation.physical.state, 'released');
+    for (const joint of hand.joints.values()) joint.position.z -= 0.21;
+    solver.computeLabPhysicalRelationship(state, hand, controller, 345);
+    assert.equal(state.heldPresentation.physical.state, 'pickup-candidate');
+    solver.computeLabPhysicalRelationship(state, hand, controller, 450);
+    assert.equal(state.heldPresentation.physical.state, 'held');
+    handle.geometry.dispose();
+    handle.material.dispose();
+});
+
 test('controller VFX overlays enroll once when profile mesh arrives after initial empty model', () => {
     const wire = new XRControllerWireframeVFXAuthority(null);
     const model = new THREE.Group();

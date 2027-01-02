@@ -98,6 +98,13 @@ export class XRControllerHandAttachmentAuthority {
             this.resetSide(side);
     }
 
+    canRetain(side, hand, controller) {
+        const r = this.records.get(side);
+        return r?.calibrated === true && r.articulated === true
+            && r.handEpoch === Number(hand?.visualRigSourceEpoch ?? -1)
+            && r.controllerEpoch === Number(controller?.controllerSourceEpoch ?? -1);
+    }
+
     getDiagnostics(side) {
         const record = this.records.get(side);
         return record

@@ -8,7 +8,7 @@ const HAND_MATERIAL_NAMES = new Set([
     "Default_Material", "lambert2",
     "JamOSXRHolographicHandMaterial", "JamOSXRHandVoxelMaterial",
 ]);
-const suspectName = /hand|palm|wrist|finger/i;
+const suspectName = /(?:^|[_: -])(?:hand|hands|palm|wrist|finger)(?:$|[_: -])|handMesh|handModel|holographicHand|XRHandPresence/i;
 
 function visibleThroughParents(object) {
     for (let p = object; p; p = p.parent)
@@ -94,11 +94,13 @@ export class XRHandSceneProvenanceAuthority {
             drawCount: 0,
             lastDrawAtMs: -1,
         };
-        object.onBeforeRender = (...args) => {
+        const handler = (...args) => {
             entry.drawCount += 1;
             entry.lastDrawAtMs = performance.now();
             previous?.apply(object, args);
         };
+        entry.handler = handler;
+        object.onBeforeRender = handler;
         this.observed.set(object.uuid, entry);
     }
 
@@ -216,7 +218,7 @@ export class XRHandSceneProvenanceAuthority {
     dispose() {
         globalThis.removeEventListener?.("jamos:xr-hand-provenance-request", this.requestHandler);
         for (const observed of this.observed.values())
-            if (observed.object.onBeforeRender !== observed.previous)
+            if (observed.object.onBeforeRender === observed.handler)
                 observed.object.onBeforeRender = observed.previous;
         this.observed.clear();
         this.reports.length = 0;

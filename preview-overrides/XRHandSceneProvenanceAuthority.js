@@ -203,8 +203,11 @@ export class XRHandSceneProvenanceAuthority {
 
     observeHand(side, hand, entry, graspState, nowMs) {
         const reason = String(hand?.spatialCredibilityReason ?? "");
-        if (!reason.includes("origin"))
+        if (!reason.includes("origin")) {
+            // The next independent episode may have a different mesh owner.
+            this.previousOriginEpochBySide.delete(side);
             return;
+        }
         const epoch = Number(hand?.visualRigSourceEpoch ?? -1);
         const marker = side + ":" + epoch + ":" + reason;
         if (this.previousOriginEpochBySide.get(side) === marker

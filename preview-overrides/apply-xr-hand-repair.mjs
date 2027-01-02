@@ -823,4 +823,41 @@ replaceExact(grasp,
     '                && physical.palmarContact < 0.18) {');
 // #endregion
 
+
+// #region Keep the verified held wrist during optical origin quarantine
+// Spatially rejected finger samples cannot mutate the cached articulation,
+// but the already validated rigid controller attachment continues to render.
+// New gestures remain blocked until spatial credibility is restored.
+const attachment = 'site/src/xr/hands/XRControllerHandAttachmentAuthority.js';
+replaceExact(attachment,
+    '        const geometryTrusted = cohortReady\n' +
+    '            && graspState?.heldPresentation?.physical?.opticalTrust === "trusted"',
+    '        const geometryTrusted = cohortReady\n' +
+    '            && handState?.spatialCredibility !== "withheld"\n' +
+    '            && graspState?.heldPresentation?.physical?.opticalTrust === "trusted"');
+
+replaceExact(handRenderer,
+    '        const poseSource = state?.spatialCredibility === "withheld"\n' +
+    '            ? "withheld-spatial-pose-" + String(state?.spatialCredibilityReason ?? "unavailable")',
+    '        const physical = this.controllerGrasp.getState?.(entry.side)\n' +
+    '            ?.heldPresentation?.physical?.state ?? "unknown";\n' +
+    '        const heldAnchor = this.controllerHeldAttachment.getDiagnostics(entry.side);\n' +
+    '        const retainCredibleControllerAttachment = state?.spatialCredibility === "withheld"\n' +
+    '            && (physical === "held" || physical === "release-candidate")\n' +
+    '            && controller?.sourcePresent === true\n' +
+    '            && controller?.gripPosePhase === "tracked"\n' +
+    '            && heldAnchor?.calibrated === true && heldAnchor?.articulated === true\n' +
+    '            && heldAnchor.handEpoch === Number(state?.visualRigSourceEpoch ?? -1)\n' +
+    '            && heldAnchor.controllerEpoch === Number(controller?.controllerSourceEpoch ?? -1);\n' +
+    '        const poseSource = state?.spatialCredibility === "withheld"\n' +
+    '            && !retainCredibleControllerAttachment\n' +
+    '            ? "withheld-spatial-pose-" + String(state?.spatialCredibilityReason ?? "unavailable")');
+
+replaceExact(handRenderer,
+    '        if (state?.spatialCredibility === "withheld") {\n' +
+    '            entry.committedVisualRigSourceEpoch = -1;',
+    '        if (state?.spatialCredibility === "withheld" && !retainCredibleControllerAttachment) {\n' +
+    '            entry.committedVisualRigSourceEpoch = -1;');
+// #endregion
+
 console.log('Applied scoped XR hand source, fixed grip attachment, anatomical helper and pointer repair.');

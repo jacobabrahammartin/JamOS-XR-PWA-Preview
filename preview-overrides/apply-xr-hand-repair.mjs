@@ -815,4 +815,14 @@ replaceExact(raycaster,
     '                }');
 // #endregion
 
+
+// #region Preserve an established palm grip while fingers articulate freely
+// Acquisition requires wrap; an established hold does not require constant
+// finger curl or button pressure. Separation is a different state transition.
+replaceExact(grasp,
+    '            if (score <= LAB_RELEASED_SCORE) {',
+    '            if (score <= LAB_RELEASED_SCORE\n' +
+    '                && physical.palmarContact < 0.18) {');
+// #endregion
+
 console.log('Applied scoped XR hand source, fixed grip attachment, anatomical helper and pointer repair.');

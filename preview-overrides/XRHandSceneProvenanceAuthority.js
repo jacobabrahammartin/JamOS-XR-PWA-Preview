@@ -85,6 +85,26 @@ export class XRHandSceneProvenanceAuthority {
             "developer-request", event?.detail ?? null, performance.now(),
         );
         globalThis.addEventListener?.("jamos:xr-hand-provenance-request", this.requestHandler);
+        // Observe additions, not the entire scene on every XR frame. The authored
+        // cyan rig is expected; a raw gray or legacy hand is provenance evidence.
+        this.sceneAddHandler = (event) => {
+            const child = event?.child;
+            if (!child?.isObject3D) return;
+            let unexpected = null;
+            child.traverse((node) => {
+                if (unexpected || (!node.isMesh && !node.isLineSegments)
+                    || !relatedToHand(node)) return;
+                const kind = classify(node);
+                if (kind === "possible-raw-gray-glb" || kind === "legacy-presence")
+                    unexpected = node;
+            });
+            if (unexpected)
+                this.capture("unexpected-hand-renderable-attached", {
+                    name: unexpected.name, uuid: unexpected.uuid,
+                    kind: classify(unexpected),
+                });
+        };
+        this.scene?.addEventListener?.("childadded", this.sceneAddHandler);
     }
 
     watch(object) {
@@ -221,6 +241,7 @@ export class XRHandSceneProvenanceAuthority {
 
     dispose() {
         globalThis.removeEventListener?.("jamos:xr-hand-provenance-request", this.requestHandler);
+        this.scene?.removeEventListener?.("childadded", this.sceneAddHandler);
         for (const observed of this.observed.values())
             if (observed.object.onBeforeRender === observed.handler)
                 observed.object.onBeforeRender = observed.previous;

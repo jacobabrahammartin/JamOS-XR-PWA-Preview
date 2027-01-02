@@ -19,6 +19,10 @@ import {
     XR_HAND_JOINTS, XR_HAND_VISUAL_RIG_STATE,
 } from '../../source/site/src/xr/hands/XRHandJointSampler.js';
 
+import { XRHandPoseCredibilityAuthority } from '../../source/site/src/xr/hands/XRHandPoseCredibilityAuthority.js';
+import { XRHandSceneProvenanceAuthority } from '../../source/site/src/xr/hands/XRHandSceneProvenanceAuthority.js';
+import { XRControllerWireframeVFXAuthority } from '../../source/site/src/xr/controllers/XRControllerWireframeVFXAuthority.js';
+
 test('physical controller remains present and has one identity across WebXR source migration', () => {
     const registry = new XRInputSourceRegistry();
     const controller = { handedness: 'right', gripSpace: {}, gamepad: { buttons: [] } };
@@ -412,3 +416,146 @@ test('curled index remains eligible for a held-hand fist command', () => {
     assert.equal(solver.hasPlausibleHandGeometry(hand), false);
     assert.equal(solver.classifyHeldOpticalTrust(state, hand, controller), 'untrusted');
 });
+
+
+// #region Spatial provenance and physical-grasp regression coverage
+test('spatial credibility rejects a complete optical hand jumping to the origin', () => {
+    const validator = new XRHandPoseCredibilityAuthority(XR_HAND_JOINTS);
+    const { hand } = buildControllerAttachedHand('left');
+    assert.equal(validator.observe(hand, 100), 'trusted');
+    for (const joint of hand.joints.values()) joint.position.y -= 1;
+    assert.equal(validator.observe(hand, 120), 'withheld');
+    assert.equal(hand.spatialCredibilityReason, 'discontinuous-origin-pose');
+    assert.equal(validator.getDiagnostics('left').recentAnomalies.length, 1);
+    for (const joint of hand.joints.values()) joint.position.y += 1;
+    assert.equal(validator.observe(hand, 140), 'trusted');
+});
+
+test('real hand lying near world origin can recover after continuous movement', () => {
+    const validator = new XRHandPoseCredibilityAuthority(XR_HAND_JOINTS);
+    const { hand } = buildControllerAttachedHand('right');
+    for (const joint of hand.joints.values()) joint.position.y -= 1;
+    assert.equal(validator.observe(hand, 100), 'withheld');
+    for (const joint of hand.joints.values()) joint.position.x += 0.04;
+    assert.equal(validator.observe(hand, 160), 'withheld');
+    for (const joint of hand.joints.values()) joint.position.x += 0.04;
+    assert.equal(validator.observe(hand, 240), 'trusted');
+});
+
+test('hand provenance separates canonical hologram, raw gray GLB and legacy renderer', () => {
+    const scene = new THREE.Scene();
+    const gray = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.02),
+        new THREE.MeshStandardMaterial());
+    gray.name = 'l_handMeshNode';
+    gray.material.name = 'Default_Material';
+    scene.add(gray);
+    const legacy = new THREE.Mesh(new THREE.SphereGeometry(0.01), new THREE.MeshBasicMaterial());
+    legacy.name = 'XRHandPresenceModel_0';
+    legacy.userData.__jamosHandPresenceModel = true;
+    scene.add(legacy);
+    const provenance = new XRHandSceneProvenanceAuthority(scene);
+    const report = provenance.capture('test');
+    assert.deepEqual(new Set(report.renderables.map((item) => item.kind)),
+        new Set(['possible-raw-gray-glb', 'legacy-presence']));
+    gray.onBeforeRender();
+    const second = provenance.capture('post-render');
+    assert.equal(second.renderables.find((item) => item.name === 'l_handMeshNode')
+        .renderSubmittedCount, 1);
+    provenance.dispose();
+    gray.geometry.dispose();
+    gray.material.dispose();
+    legacy.geometry.dispose();
+    legacy.material.dispose();
+});
+
+function buildPhysicalPalmTest() {
+    const { renderer, hand, controller } = buildControllerAttachedHand();
+    hand.spatialCredibility = 'trusted';
+    const model = new THREE.Group();
+    model.name = 'XRControllerModel_1';
+    model.position.copy(controller.gripPosePosition);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.10, 0.05),
+        new THREE.MeshStandardMaterial());
+    handle.name = 'controller-handle';
+    model.add(handle);
+    model.updateMatrixWorld(true);
+    controller.controllerModel = model;
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+    const positions = hand.joints;
+    positions.get('wrist').position.set(0, 1, 0.05);
+    for (const name of [
+        'index-finger-metacarpal', 'middle-finger-metacarpal',
+        'ring-finger-metacarpal', 'pinky-finger-metacarpal',
+    ]) positions.get(name).position.z = 0.05;
+    positions.get('middle-finger-metacarpal').quaternion.copy(q);
+    for (const name of [
+        'index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip',
+        'thumb-tip',
+    ]) positions.get(name).position.set(0.015, 1.03, 0.035);
+    positions.get('thumb-tip').position.set(-0.03, 1.025, 0.02);
+    return { renderer, solver: renderer.controllerGrasp, hand, controller, model, handle };
+}
+
+test('controller palm brush without curled fingers is never a physical pickup', () => {
+    const { solver, hand, controller, handle } = buildPhysicalPalmTest();
+    for (const name of [
+        'index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip', 'thumb-tip',
+    ]) hand.joints.get(name).position.z = 0.25;
+    const state = solver.getState('right');
+    assert.equal(solver.computeLabPhysicalRelationship(state, hand, controller, 100), true);
+    assert.ok(state.heldPresentation.physical.palmarContact > 0.2);
+    assert.equal(state.heldPresentation.physical.wrapEvidence, 0);
+    assert.notEqual(state.heldPresentation.physical.state, 'held');
+    handle.geometry.dispose();
+    handle.material.dispose();
+});
+
+test('real controller surface plus palmar-facing wrap establishes a stationary grip', () => {
+    const { solver, hand, controller, handle } = buildPhysicalPalmTest();
+    const state = solver.getState('right');
+    solver.computeLabPhysicalRelationship(state, hand, controller, 100);
+    assert.equal(state.heldPresentation.physical.state, 'pickup-candidate');
+    assert.ok(state.heldPresentation.physical.palmarContact > 0.25);
+    assert.ok(state.heldPresentation.physical.wrapEvidence > 0.45);
+    solver.computeLabPhysicalRelationship(state, hand, controller, 210);
+    assert.equal(state.heldPresentation.physical.state, 'held');
+    handle.geometry.dispose();
+    handle.material.dispose();
+});
+
+test('fast credible palmar separation releases without stale controller attachment', () => {
+    const { solver, hand, controller, handle } = buildPhysicalPalmTest();
+    const state = solver.getState('right');
+    solver.computeLabPhysicalRelationship(state, hand, controller, 100);
+    solver.computeLabPhysicalRelationship(state, hand, controller, 210);
+    assert.equal(state.heldPresentation.physical.state, 'held');
+    for (const joint of hand.joints.values()) joint.position.z += 0.21;
+    solver.computeLabPhysicalRelationship(state, hand, controller, 260);
+    assert.equal(state.heldPresentation.physical.state, 'release-candidate');
+    solver.computeLabPhysicalRelationship(state, hand, controller, 315);
+    assert.equal(state.heldPresentation.physical.state, 'released');
+    handle.geometry.dispose();
+    handle.material.dispose();
+});
+
+test('controller VFX overlays enroll once when profile mesh arrives after initial empty model', () => {
+    const wire = new XRControllerWireframeVFXAuthority(null);
+    const model = new THREE.Group();
+    assert.equal(wire.installModel(0, model), 0);
+    const part = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.09, 0.05),
+        new THREE.MeshStandardMaterial());
+    part.name = 'controller-handle';
+    model.add(part);
+    assert.equal(wire.installModel(0, part), 1);
+    assert.equal(wire.installModel(0, model), 0);
+    const overlay = part.children.find((x) => x.userData?.jamosXRControllerWireOverlay === true);
+    assert.equal(overlay?.isLineSegments, true);
+    assert.equal(overlay?.material?.name, 'JamOSXRControllerWireMaterial');
+    assert.equal(overlay?.userData?.ignoreXRRaycast, true);
+    assert.equal(wire.getDiagnostics?.()?.[0]?.overlayCount ?? wire.channels[0].overlays.size, 1);
+    wire.dispose();
+    part.geometry.dispose();
+    part.material.dispose();
+});
+// #endregion
+

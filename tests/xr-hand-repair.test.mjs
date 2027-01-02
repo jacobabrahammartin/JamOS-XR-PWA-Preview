@@ -470,6 +470,13 @@ test('hand provenance separates canonical hologram, raw gray GLB and legacy rend
 
 function buildPhysicalPalmTest() {
     const { renderer, hand, controller } = buildControllerAttachedHand();
+    // The generic hand fixture intentionally begins held for attachment tests.
+    // These physical-grasp tests must begin without any established hold.
+    const physical = renderer.controllerGrasp.getState('right').heldPresentation.physical;
+    physical.state = 'unknown';
+    physical.stateEnteredAtMs = 0;
+    physical.candidateOriginState = 'unknown';
+    physical.opticalTrust = 'untrusted';
     hand.spatialCredibility = 'trusted';
     const model = new THREE.Group();
     model.name = 'XRControllerModel_1';
